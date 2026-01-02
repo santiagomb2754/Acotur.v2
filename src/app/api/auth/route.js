@@ -15,13 +15,24 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Credenciales incorrectas' }, { status: 401 });
     }
 
-    // 2. Si existe, devolvemos sus datos (sin el password por seguridad)
+    // Usuario encontrado
     const usuario = rows[0];
+
+    // --- CAMBIO IMPORTANTE AQUÍ ---
+    // 2. Actualizamos su estado a 'Online' en la Base de Datos inmediatamente
+    await pool.query("UPDATE usuarios SET estado = 'Online' WHERE id = ?", [usuario.id]);
+
+    // 3. Preparamos los datos para devolver al navegador (sin password)
     const { password: _, ...userSinPassword } = usuario;
+    
+    // Forzamos que el objeto que se guarda en el navegador diga "Online" 
+    // (para que el puntito verde salga de inmediato sin recargar)
+    userSinPassword.estado = 'Online';
 
     return NextResponse.json(userSinPassword);
 
   } catch (error) {
+    console.error(error); // Bueno para ver errores en la terminal
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
