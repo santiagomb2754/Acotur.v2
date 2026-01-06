@@ -1,4 +1,4 @@
-'use client'; 
+'use client';
 import { useEffect, useState } from 'react';
 
 export default function SalaVirtual() {
@@ -23,18 +23,23 @@ export default function SalaVirtual() {
   const [file, setFile] = useState(null);
 
   useEffect(() => {
-    const u = JSON.parse(localStorage.getItem('usuario_asamblea'));
-    setUser(u);
+    // Validación segura de localStorage para evitar errores de hidratación
+    if (typeof window !== 'undefined') {
+        const u = JSON.parse(localStorage.getItem('usuario_asamblea'));
+        setUser(u);
+    }
 
     const fetchData = () => {
       fetch('/api/asamblea')
         .then(res => res.json())
         .then(resData => {
             setData(resData);
-            if (resData.base && document.activeElement !== document.getElementById('baseInput')) {
+            // Solo actualizamos el input si el usuario no está escribiendo en él
+            // if (resData.base && document.activeElement !== document.getElementById('baseInput')) {
                // setBaseInput(resData.base); 
-            }
-        });
+            // }
+        })
+        .catch(err => console.error("Error fetching data:", err));
     };
 
     fetchData();
@@ -58,6 +63,7 @@ export default function SalaVirtual() {
       method: 'POST',
       body: JSON.stringify({ action: 'update_config', video: videoInput })
     });
+    alert('Link de transmisión actualizado');
     setVideoInput('');
   };
 
@@ -93,6 +99,7 @@ export default function SalaVirtual() {
       body: JSON.stringify({ action: 'create_poll', pregunta: pollPregunta, opciones })
     });
     setPollPregunta('');
+    setPollOpciones('');
     alert('Votación iniciada');
   };
 
@@ -119,124 +126,190 @@ export default function SalaVirtual() {
     else alert('Voto registrado');
   };
 
-  if (!user) return <div className="p-10 text-center">Cargando...</div>;
+  // --- RENDERIZADO INTELIGENTE DEL VIDEO ---
+  const RenderVideoContent = () => {
+    const url = data.video;
+
+    // 1. Si no hay URL configurada
+    if (!url) {
+        return (
+            <div className="text-center p-10">
+                <div className="mb-4 text-6xl">🏛️</div>
+                <p className="text-white text-lg font-medium">Asamblea Virtual</p>
+                <p className="text-gray-500 text-sm">Esperando inicio de transmisión...</p>
+            </div>
+        );
+    }
+
+    // 2. Si es YouTube (Embed nativo)
+    if (url.includes('youtube.com') || url.includes('youtu.be')) {
+        const videoId = url.includes('v=') ? url.split('v=')[1].split('&')[0] : url.split('/').pop();
+        return <iframe src={`https://www.youtube.com/embed/${videoId}`} className="w-full h-full absolute top-0 left-0" allowFullScreen />;
+    }
+
+    // 3. Si es Zoom o Google Meet (Lobby Profesional)
+    // Nota: Zoom y Meet bloquean iframes por seguridad. Mostramos una tarjeta de "Sala de Espera".
+    const isZoom = url.includes('zoom');
+    const isMeet = url.includes('meet.google');
+
+    if (isZoom || isMeet) {
+        return (
+            <div className="absolute inset-0 bg-zinc-900 flex flex-col items-center justify-center text-white p-6 text-center">
+                <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-4 text-3xl shadow-lg ${isZoom ? 'bg-blue-500' : 'bg-green-500'}`}>
+                    {isZoom ? '📷' : '📞'}
+                </div>
+                <h3 className="text-xl font-bold mb-2">
+                    {isZoom ? 'Reunión vía Zoom' : 'Reunión vía Google Meet'}
+                </h3>
+                <p className="text-gray-400 text-sm mb-6 max-w-sm">
+                    La asamblea se está transmitiendo en vivo mediante una sala segura. Haz clic abajo para ingresar.
+                </p>
+                <a 
+                    href={url} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className={`px-8 py-3 rounded-full font-bold shadow-lg transform transition hover:scale-105 flex items-center gap-2 ${isZoom ? 'bg-blue-600 hover:bg-blue-700' : 'bg-green-600 hover:bg-green-700'}`}
+                >
+                    <span>Unirse a la Reunión</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                </a>
+            </div>
+        );
+    }
+
+    // 4. Default fallback (intentar iframe por si acaso)
+    return <iframe src={url} className="w-full h-full absolute top-0 left-0" allowFullScreen />;
+  };
+
+
+  if (!user) return <div className="p-20 text-center text-gray-500 font-medium">Cargando panel de asamblea...</div>;
   const isAdmin = user.rol === 'Admin' || user.rol === 'admin';
 
-  // --- COMPONENTE DE VOTACIÓN (Extraído para reutilizar) ---
+  // --- COMPONENTE DE VOTACIÓN ---
   const VotingSection = (
-    <div className="bg-white rounded-lg p-6 shadow-sm border-t-4 border-blue-500 mb-6">
-        <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+    <div className="bg-white rounded-lg p-6 shadow-sm border-t-4 border-blue-600 mb-6">
+        <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2 border-b pb-2">
             🗳️ Votación en Curso
-            {data.activePoll && <span className="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full animate-pulse">EN VIVO</span>}
+            {data.activePoll && <span className="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full animate-pulse ml-auto">EN VIVO</span>}
         </h3>
         {data.activePoll ? (
           <div>
-             <p className="font-medium text-blue-900 mb-3 bg-blue-50 p-3 rounded text-center border border-blue-100">
-                {data.activePoll.pregunta}
-             </p>
-             <div className="grid grid-cols-1 gap-2">
-                {data.activePoll.opciones.map(op => (
-                  <button 
-                    key={op} 
-                    onClick={() => votar(op)}
-                    className="py-3 px-4 border border-gray-300 rounded-lg hover:bg-blue-600 hover:text-white hover:border-blue-600 transition font-medium text-gray-700 text-sm shadow-sm"
-                  >
-                    {op}
-                  </button>
-                ))}
-             </div>
+              <p className="font-medium text-blue-900 mb-4 bg-blue-50 p-4 rounded text-center border border-blue-100 shadow-inner">
+                 {data.activePoll.pregunta}
+              </p>
+              <div className="grid grid-cols-1 gap-3">
+                 {data.activePoll.opciones.map(op => (
+                   <button 
+                     key={op} 
+                     onClick={() => votar(op)}
+                     className="py-3 px-4 border border-gray-200 rounded-lg hover:bg-blue-600 hover:text-white hover:border-blue-600 transition font-medium text-gray-600 text-sm shadow-sm flex justify-between items-center group"
+                   >
+                     <span>{op}</span>
+                     <span className="text-gray-300 group-hover:text-white text-xs">Votar 👉</span>
+                   </button>
+                 ))}
+              </div>
           </div>
         ) : (
-          <div className="text-center py-8 bg-gray-50 rounded border border-dashed border-gray-300">
-             <p className="text-gray-400 text-sm">No hay votación activa.</p>
+          <div className="text-center py-10 bg-gray-50 rounded border border-dashed border-gray-300">
+              <span className="text-4xl opacity-20 block mb-2">🗳️</span>
+              <p className="text-gray-400 text-sm">No hay votación activa en este momento.</p>
           </div>
         )}
     </div>
   );
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-20">
+    <div className="max-w-7xl mx-auto space-y-6 pb-20 p-4">
       
+      {/* HEADER MOVIL / DESKTOP */}
+      <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-2">
+         <h1 className="text-2xl font-bold text-gray-800">Sala de Asamblea</h1>
+         {!isAdmin && (
+             <div className="text-right">
+                 <p className="text-sm font-bold text-gray-700">{user.nombre}</p>
+                 <span className="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full">Coef: {user.coeficiente}</span>
+             </div>
+         )}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
-        {/* COLUMNA IZQUIERDA (Contenido Principal) */}
+        {/* COLUMNA IZQUIERDA (Video y Datos) */}
         <div className="lg:col-span-2 space-y-6">
           
-          {/* VIDEO PLAYER */}
-          <div className="bg-black rounded-xl aspect-video flex items-center justify-center shadow-lg relative overflow-hidden group">
-             {data.video ? (
-                <iframe src={`https://www.youtube.com/embed/${data.video.includes('v=') ? data.video.split('v=')[1] : data.video}`} className="w-full h-full absolute" allowFullScreen />
-             ) : (
-                <div className="text-center">
-                    <p className="text-white text-lg font-medium">Asamblea Virtual</p>
-                    <p className="text-gray-500 text-sm">Esperando transmisión...</p>
-                </div>
-             )}
+          {/* VIDEO PLAYER REIMAGINADO */}
+          <div className="bg-black rounded-xl aspect-video flex items-center justify-center shadow-xl relative overflow-hidden group border border-gray-800">
+              <RenderVideoContent />
           </div>
 
           {/* TARJETAS INFO */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             
             {/* Quórum */}
-            <div className="bg-[#1e40af] text-white rounded-lg p-6 shadow-md text-center flex flex-col justify-center relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-2 opacity-10">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-24 w-24" viewBox="0 0 20 20" fill="currentColor"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" /></svg>
+            <div className="bg-gradient-to-br from-blue-800 to-blue-900 text-white rounded-xl p-6 shadow-lg text-center flex flex-col justify-center relative overflow-hidden">
+              <div className="absolute top-0 right-0 p-4 opacity-10">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-32 w-32" viewBox="0 0 20 20" fill="currentColor"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" /></svg>
               </div>
-              <h3 className="text-sm font-medium opacity-90 mb-1 relative z-10">Quórum Presente</h3>
-              <div className="text-5xl font-bold mb-2 relative z-10">{data.quorum}%</div>
-              <p className="text-xs opacity-75 relative z-10">Coeficiente Conectado</p>
+              <h3 className="text-sm font-medium opacity-80 mb-1 relative z-10 uppercase tracking-wider">Quórum Presente</h3>
+              <div className="text-5xl font-bold mb-2 relative z-10 tracking-tight">{data.quorum}%</div>
+              <p className="text-xs opacity-60 relative z-10">Calculado sobre base {data.base}</p>
             </div>
             
             {/* Lista Documentos */}
-            <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 h-48 overflow-auto">
-               <h3 className="font-bold text-gray-700 flex items-center gap-2 mb-3 sticky top-0 bg-white pb-2 border-b">
+            <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200 h-48 overflow-hidden flex flex-col">
+               <h3 className="font-bold text-gray-700 flex items-center gap-2 mb-3 pb-2 border-b">
                  📂 Documentos
                </h3>
-               {data.documents.length === 0 ? (
-                 <p className="text-sm text-gray-400 italic text-center py-4">Sin archivos disponibles</p>
-               ) : (
-                 <div className="space-y-2">
-                   {data.documents.map((doc) => (
-                     <a 
-                       key={doc.id} 
-                       href={`/uploads/${doc.filename}`} 
-                       target="_blank"
-                       className="block text-sm p-2 bg-gray-50 text-blue-600 hover:bg-blue-50 rounded truncate border border-gray-100 transition hover:shadow-sm"
-                     >
-                       📄 {doc.nombre}
-                     </a>
-                   ))}
-                 </div>
-               )}
+               <div className="overflow-y-auto flex-1 pr-2 custom-scrollbar">
+                   {data.documents.length === 0 ? (
+                     <div className="h-full flex items-center justify-center">
+                        <p className="text-xs text-gray-400 italic">Sin archivos disponibles</p>
+                     </div>
+                   ) : (
+                     <div className="space-y-2">
+                       {data.documents.map((doc) => (
+                         <a 
+                           key={doc.id} 
+                           href={`/uploads/${doc.filename}`} 
+                           target="_blank"
+                           className="flex items-center gap-2 text-sm p-2 bg-gray-50 text-gray-700 hover:bg-blue-50 hover:text-blue-700 rounded transition border border-transparent hover:border-blue-100 group"
+                         >
+                           <span className="text-lg">📄</span>
+                           <span className="truncate group-hover:underline">{doc.nombre}</span>
+                         </a>
+                       ))}
+                     </div>
+                   )}
+               </div>
             </div>
           </div>
           
-           {/* LOGICA DE POSICIONAMIENTO: */}
-           {/* Si es ADMIN: La votación aparece aquí (Izquierda) */}
-           {/* Si es USER: La votación NO aparece aquí (Se mueve a la derecha) */}
            {isAdmin && VotingSection}
 
            {/* RESULTADOS */}
-           <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-              <h3 className="font-bold text-gray-700 mb-4 flex items-center justify-between">
-                  <span>📊 Resultados en Vivo</span>
-                  <span className="text-xs font-normal text-gray-500 bg-gray-100 px-2 py-1 rounded">Total Coeficiente: {data.results.total.toFixed(4)}</span>
+           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+              <h3 className="font-bold text-gray-700 mb-4 flex items-center justify-between border-b pb-3">
+                  <span className="flex items-center gap-2">📊 Resultados en Vivo</span>
+                  <span className="text-xs font-mono text-gray-500 bg-gray-100 px-2 py-1 rounded">Total Votos: {data.results.total.toFixed(4)}</span>
               </h3>
               {data.results.total > 0 ? (
-                 <div className="space-y-4">
+                 <div className="space-y-5">
                     {Object.keys(data.results.opciones).map(op => {
                        const val = data.results.opciones[op];
                        const porc = (val / data.results.total) * 100;
                        return (
                          <div key={op}>
-                            <div className="flex justify-between text-sm mb-1 text-gray-700 font-medium">
+                            <div className="flex justify-between text-sm mb-1 text-gray-700 font-bold">
                                <span>{op}</span>
                                <span>{porc.toFixed(2)}%</span>
                             </div>
-                            <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
-                               <div className="h-full bg-blue-500 rounded-full transition-all duration-1000 ease-out" style={{width: `${porc}%`}}></div>
+                            <div className="h-4 bg-gray-100 rounded-full overflow-hidden shadow-inner">
+                               <div className="h-full bg-blue-600 rounded-full transition-all duration-1000 ease-out relative" style={{width: `${porc}%`}}>
+                                   <div className="absolute top-0 left-0 w-full h-full bg-white opacity-20 animate-pulse"></div>
+                               </div>
                             </div>
-                            <div className="text-xs text-gray-400 text-right mt-1">Coef: {val.toFixed(4)}</div>
+                            <div className="text-xs text-gray-400 text-right mt-1 font-mono">Coef: {val.toFixed(4)}</div>
                          </div>
                        )
                     })}
@@ -248,102 +321,106 @@ export default function SalaVirtual() {
         {/* COLUMNA DERECHA */}
         <div className="space-y-6">
           
-          {/* Si es ADMIN: Muestra el Panel de Control */}
+          {/* PANEL ADMIN */}
           {isAdmin ? (
-            <div className="bg-white border-2 border-yellow-400 rounded-lg overflow-hidden shadow-sm">
-              <div className="bg-yellow-50 px-4 py-3 border-b border-yellow-200 flex justify-between items-center">
-                <h3 className="font-bold text-yellow-800">⚡ Panel Admin</h3>
-                <span className="text-[10px] bg-yellow-200 text-yellow-800 px-2 py-0.5 rounded-full font-bold">CONTROL</span>
+            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-lg ring-1 ring-black/5">
+              <div className="bg-gray-50 px-5 py-4 border-b border-gray-200 flex justify-between items-center">
+                <h3 className="font-bold text-gray-800">⚡ Gestión Admin</h3>
+                <span className="text-[10px] bg-gray-800 text-white px-2 py-0.5 rounded font-bold tracking-wide">CONTROL</span>
               </div>
               
-              <div className="p-4 space-y-5">
+              <div className="p-5 space-y-6">
                 
                 {/* 1. QUORUM BASE */}
                 <div>
-                  <label className="text-xs font-bold text-gray-600 uppercase">Definir Total Quórum (Base)</label>
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Base Quórum</label>
                   <div className="flex mt-1 gap-2">
                     <input 
                       id="baseInput"
                       type="number" 
-                      className="w-full border border-gray-300 bg-white text-gray-900 rounded px-3 py-2 text-sm" 
+                      className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition" 
                       placeholder={data.base}
                       value={baseInput}
                       onChange={e => setBaseInput(e.target.value)}
                     />
-                    <button onClick={updateBase} className="bg-[#b7791f] text-white px-3 rounded font-bold text-sm hover:bg-[#966014]">Set</button>
+                    <button onClick={updateBase} className="bg-gray-800 text-white px-4 rounded font-bold text-sm hover:bg-black transition">Set</button>
                   </div>
                 </div>
 
                 {/* 2. VIDEO URL */}
                 <div>
-                  <label className="text-xs font-bold text-gray-600 uppercase">Link YouTube</label>
-                  <div className="flex mt-1 gap-2">
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Link Transmisión</label>
+                  <p className="text-[10px] text-gray-400 mb-1">Soporta: YouTube, Zoom, Meet</p>
+                  <div className="flex gap-2">
                     <input 
                       type="text" 
-                      className="w-full border border-gray-300 bg-white text-gray-900 rounded px-3 py-2 text-sm" 
-                      placeholder="URL..."
+                      className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition" 
+                      placeholder="Ej: https://meet.google.com/..."
                       value={videoInput}
                       onChange={e => setVideoInput(e.target.value)}
                     />
-                    <button onClick={updateVideo} className="bg-[#b7791f] text-white px-3 rounded font-bold text-sm hover:bg-[#966014]">Set</button>
+                    <button onClick={updateVideo} className="bg-gray-800 text-white px-4 rounded font-bold text-sm hover:bg-black transition">Set</button>
                   </div>
                 </div>
 
                 {/* 3. SUBIR ARCHIVO */}
                 <div>
-                  <label className="text-xs font-bold text-gray-600 uppercase">Subir Documento</label>
-                  <div className="flex items-center gap-2 mt-1 border border-gray-300 p-1 rounded bg-gray-50">
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Subir Documento PDF</label>
+                  <div className="flex items-center gap-2 mt-1 border border-dashed border-gray-300 p-2 rounded bg-gray-50 hover:bg-gray-100 transition">
                     <input 
                       id="fileInput"
                       type="file" 
-                      className="w-full text-xs text-gray-700"
+                      className="w-full text-xs text-gray-600 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
                       onChange={e => setFile(e.target.files[0])}
                     />
-                    <button onClick={uploadFile} className="bg-green-600 text-white px-2 py-1 text-xs rounded font-bold">Subir</button>
+                    <button onClick={uploadFile} className="bg-blue-600 text-white p-1.5 rounded shadow hover:bg-blue-700 transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+                    </button>
                   </div>
                 </div>
 
-                <hr className="border-gray-200" />
+                <div className="border-t border-gray-100"></div>
 
                 {/* 4. GESTIÓN VOTACIÓN */}
                 <div>
-                  <label className="text-xs font-bold text-gray-600 uppercase mb-2 block">Gestión de Votación</label>
+                  <label className="text-xs font-bold text-gray-500 uppercase mb-3 block tracking-wider">Crear Votación</label>
                   
                   {data.activePoll ? (
-                     <div className="bg-red-50 p-3 rounded border border-red-200 text-center animate-pulse">
-                        <p className="text-xs text-red-800 font-bold mb-2">¡Votación En Curso!</p>
-                        <button onClick={closePoll} className="w-full bg-red-600 text-white py-2 rounded font-bold text-sm shadow hover:bg-red-700">
-                           TERMINAR VOTACIÓN
-                        </button>
-                     </div>
-                  ) : (
-                    <div className="space-y-2">
+                      <div className="bg-red-50 p-4 rounded-lg border border-red-100 text-center animate-pulse ring-1 ring-red-200">
+                         <p className="text-xs text-red-700 font-bold mb-3 uppercase">⛔ Votación en Progreso</p>
+                         <button onClick={closePoll} className="w-full bg-red-600 text-white py-2 rounded shadow hover:bg-red-700 font-bold text-sm transition">
+                            FINALIZAR AHORA
+                         </button>
+                      </div>
+                   ) : (
+                    <div className="space-y-3">
                       <input 
-                        className="w-full border border-gray-300 bg-white text-gray-900 rounded px-3 py-2 text-sm" 
-                        placeholder="Escribe la pregunta..." 
+                        className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" 
+                        placeholder="Escribe la pregunta de la votación..." 
                         value={pollPregunta}
                         onChange={e => setPollPregunta(e.target.value)}
                       />
                       <select 
-                        className="w-full border border-gray-300 bg-white text-gray-900 rounded px-3 py-2 text-sm"
+                        className="w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white"
                         value={pollType}
                         onChange={e => setPollType(e.target.value)}
                       >
-                        <option value="sino">Opción: Si / No / Abstención</option>
-                        <option value="custom">Opción: Personalizada</option>
+                        <option value="sino">Plantilla: Si / No / Abstención</option>
+                        <option value="custom">Personalizada (Escribir opciones)</option>
                       </select>
                       
                       {pollType === 'custom' && (
                         <input 
-                          className="w-full border border-yellow-200 bg-yellow-50 text-gray-900 rounded px-3 py-2 text-sm" 
-                          placeholder="Opciones: Rojo, Azul, Verde" 
+                          className="w-full border border-yellow-300 bg-yellow-50 text-gray-900 rounded px-3 py-2 text-sm" 
+                          placeholder="Ej: Opción A, Opción B, Opción C" 
                           value={pollOpciones}
                           onChange={e => setPollOpciones(e.target.value)}
                         />
                       )}
 
-                      <button onClick={createPoll} className="w-full bg-blue-600 text-white py-2 rounded font-bold text-sm shadow hover:bg-blue-700 mt-2">
-                        INICIAR VOTACIÓN
+                      <button onClick={createPoll} className="w-full bg-blue-600 text-white py-2.5 rounded font-bold text-sm shadow hover:bg-blue-700 transition flex justify-center items-center gap-2 mt-2">
+                        <span>LANZAR VOTACIÓN</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
                       </button>
                     </div>
                   )}
@@ -351,11 +428,15 @@ export default function SalaVirtual() {
               </div>
             </div>
           ) : (
-            // Si es USER: Aquí aparece la Votación (Columna Derecha)
-            <div className="sticky top-4">
-                <div className="bg-blue-50 border border-blue-100 p-4 rounded-lg mb-4 text-center">
-                    <p className="text-sm font-bold text-blue-800">👋 Hola, {user.nombre}</p>
-                    <p className="text-xs text-blue-600">Coeficiente: {user.coeficiente}</p>
+            // USER VIEW RIGHT COLUMN
+            <div className="sticky top-6">
+                <div className="bg-gradient-to-r from-blue-50 to-white border border-blue-100 p-5 rounded-xl mb-6 shadow-sm">
+                    <p className="text-xs uppercase text-gray-400 font-bold tracking-wider mb-1">Bienvenido</p>
+                    <p className="text-lg font-bold text-blue-900">{user.nombre}</p>
+                    <div className="flex items-center gap-2 mt-2">
+                         <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                         <p className="text-xs text-gray-600">Coeficiente asignado: <span className="font-bold">{user.coeficiente}</span></p>
+                    </div>
                 </div>
                 {VotingSection}
             </div>
