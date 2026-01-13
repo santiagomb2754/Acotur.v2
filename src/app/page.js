@@ -11,7 +11,8 @@ export default function SalaVirtual() {
     video: '',
     documents: [],
     activePoll: null,
-    results: { total: 0, opciones: {} }
+    results: { total: 0, opciones: {} },
+    userPower: 0 // <--- Inicializamos esto
   });
 
   // Estados Locales (Inputs)
@@ -23,21 +24,25 @@ export default function SalaVirtual() {
   const [file, setFile] = useState(null);
 
   useEffect(() => {
-    // Validación segura de localStorage para evitar errores de hidratación
+    let currentUserId = null; // Variable auxiliar
+
     if (typeof window !== 'undefined') {
         const u = JSON.parse(localStorage.getItem('usuario_asamblea'));
         setUser(u);
+        currentUserId = u?.id; // Obtenemos el ID para usarlo en el fetch
     }
 
     const fetchData = () => {
-      fetch('/api/asamblea')
+      // 1. ENVIAMOS EL ID EN LA URL
+      // Usamos currentUserId si está disponible, o user.id del estado si ya cargó
+      const idToSend = currentUserId || user?.id;
+      const url = idToSend ? `/api/asamblea?userId=${idToSend}` : '/api/asamblea';
+
+      fetch(url)
         .then(res => res.json())
         .then(resData => {
             setData(resData);
-            // Solo actualizamos el input si el usuario no está escribiendo en él
-            // if (resData.base && document.activeElement !== document.getElementById('baseInput')) {
-               // setBaseInput(resData.base); 
-            // }
+            // ... lógica del input base ...
         })
         .catch(err => console.error("Error fetching data:", err));
     };
@@ -45,7 +50,7 @@ export default function SalaVirtual() {
     fetchData();
     const interval = setInterval(fetchData, 2000); 
     return () => clearInterval(interval);
-  }, []);
+  }, []); // Dependencia vacía está bien, usamos currentUserId interno
 
   // --- FUNCIONES ---
   const updateBase = async () => {
@@ -225,10 +230,21 @@ export default function SalaVirtual() {
       {/* HEADER MOVIL / DESKTOP */}
       <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-2">
          <h1 className="text-2xl font-bold text-gray-800">Sala de Asamblea</h1>
-         {!isAdmin && (
+         {!isAdmin && user && (
              <div className="text-right">
                  <p className="text-sm font-bold text-gray-700">{user.nombre}</p>
-                 <span className="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full">Coef: {user.coeficiente}</span>
+                 {/* AQUI ESTA EL CAMBIO: Mostramos data.userPower si existe, sino el del user */}
+                 <div className="flex items-center gap-2 justify-end">
+                    <span className="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full border border-green-200">
+                        Coef. Base: {parseFloat(user.coeficiente).toFixed(4)}
+                    </span>
+                    {/* Si el poder total es mayor al base, mostramos el total en azul */}
+                    {data.userPower > parseFloat(user.coeficiente) && (
+                        <span className="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full border border-blue-200 font-bold animate-pulse">
+                            Total c/Poderes: {data.userPower}
+                        </span>
+                    )}
+                 </div>
              </div>
          )}
       </div>

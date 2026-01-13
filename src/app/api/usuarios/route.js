@@ -4,8 +4,7 @@ import { pool } from '@/lib/db';
 // GET: Obtener todos los usuarios
 export async function GET() {
   try {
-    // CAMBIO: Cambiamos 'DESC' por 'ASC' para que el ID 1 (Admin) salga primero
-    const [rows] = await pool.query('SELECT * FROM usuarios ORDER BY id ASC'); 
+    const [rows] = await pool.query('SELECT * FROM usuarios ORDER BY id ASC');
     return NextResponse.json(rows);
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -16,17 +15,24 @@ export async function GET() {
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { nombre, email, password, coeficiente, rol } = body;
+    // AÑADIDO: id_representante
+    const { nombre, email, password, coeficiente, rol, id_representante } = body;
 
-    // Validación básica
     if (!nombre || !email || !password) {
       return NextResponse.json({ error: 'Faltan datos obligatorios' }, { status: 400 });
     }
 
-    // Insertar en la BD
     await pool.query(
-      'INSERT INTO usuarios (nombre, email, password, coeficiente, rol, estado) VALUES (?, ?, ?, ?, ?, ?)',
-      [nombre, email, password, coeficiente || 1.0000, rol || 'User', 'Offline']
+      'INSERT INTO usuarios (nombre, email, password, coeficiente, rol, estado, id_representante) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [
+        nombre, 
+        email, 
+        password, 
+        coeficiente || 1.0000, 
+        rol || 'User', 
+        'Offline',
+        id_representante || null // Si viene vacío, guardamos NULL
+      ]
     );
 
     return NextResponse.json({ success: true });
@@ -40,9 +46,9 @@ export async function DELETE(request) {
   try {
     const body = await request.json();
     const { id } = body;
-
+    // OJO: Si borras a alguien que es representante, la DB podría quejarse si no tienes configurado ON DELETE SET NULL, 
+    // pero por ahora lo dejamos simple.
     await pool.query('DELETE FROM usuarios WHERE id = ?', [id]);
-
     return NextResponse.json({ success: true });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -53,24 +59,25 @@ export async function DELETE(request) {
 export async function PUT(request) {
   try {
     const body = await request.json();
-    const { id, nombre, email, password, coeficiente, rol } = body;
+    // AÑADIDO: id_representante
+    const { id, nombre, email, password, coeficiente, rol, id_representante } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'ID de usuario requerido' }, { status: 400 });
     }
 
-    // Lógica para la contraseña: Si viene vacía, NO la tocamos. Si viene llena, la actualizamos.
+    // Convertimos id_representante vacío a null explícitamente
+    const representanteFinal = id_representante ? id_representante : null;
+
     if (password && password.trim() !== '') {
-      // Actualizar TODO incluyendo contraseña
       await pool.query(
-        'UPDATE usuarios SET nombre = ?, email = ?, password = ?, coeficiente = ?, rol = ? WHERE id = ?',
-        [nombre, email, password, coeficiente, rol, id]
+        'UPDATE usuarios SET nombre = ?, email = ?, password = ?, coeficiente = ?, rol = ?, id_representante = ? WHERE id = ?',
+        [nombre, email, password, coeficiente, rol, representanteFinal, id]
       );
     } else {
-      // Actualizar SOLO datos, mantener contraseña antigua
       await pool.query(
-        'UPDATE usuarios SET nombre = ?, email = ?, coeficiente = ?, rol = ? WHERE id = ?',
-        [nombre, email, coeficiente, rol, id]
+        'UPDATE usuarios SET nombre = ?, email = ?, coeficiente = ?, rol = ?, id_representante = ? WHERE id = ?',
+        [nombre, email, coeficiente, rol, representanteFinal, id]
       );
     }
 
