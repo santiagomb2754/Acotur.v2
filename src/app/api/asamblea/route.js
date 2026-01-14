@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
+// --- AGREGA ESTO OBLIGATORIAMENTE ---
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+// -
 
 export async function GET(request) { // <--- Agregamos 'request' aquí
   try {
@@ -90,7 +94,7 @@ export async function POST(request) {
         if (body.video !== undefined) await pool.query('UPDATE configuracion SET video_url = ? WHERE id = 1', [body.video]);
         return NextResponse.json({ success: true });
       }
-  
+
       if (action === 'create_poll') {
         await pool.query('UPDATE votaciones SET activa = 0'); // Cerrar anteriores
         const opcionesStr = body.opciones.join(',');
@@ -142,4 +146,5 @@ export async function POST(request) {
     } catch (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
+    
   }
