@@ -59,7 +59,7 @@ export default function RootLayout({ children }) {
         {/* --- SIDEBAR --- */}
         <aside className="w-64 bg-[#1e2129] text-gray-300 flex flex-col shadow-xl">
           <div className="h-16 flex items-center px-6 bg-[#181b21] border-b border-gray-700">
-            <h1 className="text-white font-bold text-lg tracking-wide">Asamblea App</h1>
+            <h1 className="text-white font-bold text-lg tracking-wide">Asamblea Acotur</h1>
           </div>
           
           <nav className="flex-1 py-6 px-3 space-y-2">

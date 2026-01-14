@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 
+export const dynamic = 'force-dynamic'; // Importante para evitar caché
+export const revalidate = 0;
+
 export async function GET() {
   try {
     // 1. Obtener todas las votaciones que NO están activas (historial)
@@ -15,7 +18,7 @@ export async function GET() {
         [v.id]
       );
 
-      // Formatear resultados en un objeto simple { "Si": 10, "No": 5 }
+      // Formatear resultados
       const conteo = {};
       let totalVotos = 0;
       
@@ -28,9 +31,15 @@ export async function GET() {
       historial.push({
         id: v.id,
         pregunta: v.pregunta,
-        fecha: v.fecha, // Asegúrate de tener columna fecha o usa timestamp
+        fecha: v.fecha,
         resultados: conteo,
-        total: totalVotos
+        total: totalVotos,
+        
+        // --- AQUÍ FALTABAN ESTOS DATOS ---
+        quorum_inicio: v.quorum_inicio, // <--- Pasamos el valor de la DB
+        quorum_fin: v.quorum_fin,       // <--- Pasamos el valor de la DB
+        fecha_cierre: v.fecha_cierre    // <--- Pasamos la fecha de cierre
+        // ---------------------------------
       });
     }
 

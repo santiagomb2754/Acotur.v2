@@ -12,10 +12,10 @@ export default function SalaVirtual() {
     documents: [],
     activePoll: null,
     results: { total: 0, opciones: {} },
-    userPower: 0 // <--- Inicializamos esto
+    userPower: 0 
   });
 
-  // Estados Locales (Inputs)
+  // Estados Locales
   const [baseInput, setBaseInput] = useState('');
   const [videoInput, setVideoInput] = useState('');
   const [pollPregunta, setPollPregunta] = useState('');
@@ -24,17 +24,15 @@ export default function SalaVirtual() {
   const [file, setFile] = useState(null);
 
   useEffect(() => {
-    let currentUserId = null; // Variable auxiliar
+    let currentUserId = null; 
 
     if (typeof window !== 'undefined') {
         const u = JSON.parse(localStorage.getItem('usuario_asamblea'));
         setUser(u);
-        currentUserId = u?.id; // Obtenemos el ID para usarlo en el fetch
+        currentUserId = u?.id; 
     }
 
     const fetchData = () => {
-      // 1. ENVIAMOS EL ID EN LA URL
-      // Usamos currentUserId si está disponible, o user.id del estado si ya cargó
       const idToSend = currentUserId || user?.id;
       const url = idToSend ? `/api/asamblea?userId=${idToSend}` : '/api/asamblea';
 
@@ -42,7 +40,6 @@ export default function SalaVirtual() {
         .then(res => res.json())
         .then(resData => {
             setData(resData);
-            // ... lógica del input base ...
         })
         .catch(err => console.error("Error fetching data:", err));
     };
@@ -50,7 +47,7 @@ export default function SalaVirtual() {
     fetchData();
     const interval = setInterval(fetchData, 2000); 
     return () => clearInterval(interval);
-  }, []); // Dependencia vacía está bien, usamos currentUserId interno
+  }, []); 
 
   // --- FUNCIONES ---
   const updateBase = async () => {
@@ -89,6 +86,28 @@ export default function SalaVirtual() {
     } catch (e) {
       console.error(e);
       alert("Error de red");
+    }
+  };
+
+  const deleteDocument = async (filename) => {
+    if(!confirm('¿Estás seguro de eliminar este archivo definitivamente?')) return;
+    
+    try {
+      const res = await fetch('/api/files', { 
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename })
+      });
+
+      if(res.ok) {
+        alert("Archivo eliminado correctamente");
+      } else {
+        const errorData = await res.json();
+        alert("Error: " + (errorData.error || "No se pudo eliminar"));
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Error de conexión al intentar eliminar");
     }
   };
 
@@ -131,11 +150,9 @@ export default function SalaVirtual() {
     else alert('Voto registrado');
   };
 
-  // --- RENDERIZADO INTELIGENTE DEL VIDEO ---
+  // --- RENDER VIDEO ---
   const RenderVideoContent = () => {
     const url = data.video;
-
-    // 1. Si no hay URL configurada
     if (!url) {
         return (
             <div className="text-center p-10">
@@ -145,15 +162,10 @@ export default function SalaVirtual() {
             </div>
         );
     }
-
-    // 2. Si es YouTube (Embed nativo)
     if (url.includes('youtube.com') || url.includes('youtu.be')) {
         const videoId = url.includes('v=') ? url.split('v=')[1].split('&')[0] : url.split('/').pop();
         return <iframe src={`https://www.youtube.com/embed/${videoId}`} className="w-full h-full absolute top-0 left-0" allowFullScreen />;
     }
-
-    // 3. Si es Zoom o Google Meet (Lobby Profesional)
-    // Nota: Zoom y Meet bloquean iframes por seguridad. Mostramos una tarjeta de "Sala de Espera".
     const isZoom = url.includes('zoom');
     const isMeet = url.includes('meet.google');
 
@@ -181,8 +193,6 @@ export default function SalaVirtual() {
             </div>
         );
     }
-
-    // 4. Default fallback (intentar iframe por si acaso)
     return <iframe src={url} className="w-full h-full absolute top-0 left-0" allowFullScreen />;
   };
 
@@ -233,12 +243,11 @@ export default function SalaVirtual() {
          {!isAdmin && user && (
              <div className="text-right">
                  <p className="text-sm font-bold text-gray-700">{user.nombre}</p>
-                 {/* AQUI ESTA EL CAMBIO: Mostramos data.userPower si existe, sino el del user */}
                  <div className="flex items-center gap-2 justify-end">
                     <span className="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full border border-green-200">
-                        Coef. Base: {parseFloat(user.coeficiente).toFixed(4)}
+                        {/* CAMBIO AQUÍ: toFixed(2) */}
+                        Coef. Base: {parseFloat(user.coeficiente).toFixed(2)}
                     </span>
-                    {/* Si el poder total es mayor al base, mostramos el total en azul */}
                     {data.userPower > parseFloat(user.coeficiente) && (
                         <span className="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full border border-blue-200 font-bold animate-pulse">
                             Total c/Poderes: {data.userPower}
@@ -254,7 +263,6 @@ export default function SalaVirtual() {
         {/* COLUMNA IZQUIERDA (Video y Datos) */}
         <div className="lg:col-span-2 space-y-6">
           
-          {/* VIDEO PLAYER REIMAGINADO */}
           <div className="bg-black rounded-xl aspect-video flex items-center justify-center shadow-xl relative overflow-hidden group border border-gray-800">
               <RenderVideoContent />
           </div>
@@ -285,16 +293,35 @@ export default function SalaVirtual() {
                    ) : (
                      <div className="space-y-2">
                        {data.documents.map((doc) => (
-                         <a 
-                           key={doc.id} 
-                           href={`/uploads/${doc.filename}`} 
-                           target="_blank"
-                           className="flex items-center gap-2 text-sm p-2 bg-gray-50 text-gray-700 hover:bg-blue-50 hover:text-blue-700 rounded transition border border-transparent hover:border-blue-100 group"
-                         >
-                           <span className="text-lg">📄</span>
-                           <span className="truncate group-hover:underline">{doc.nombre}</span>
-                         </a>
-                       ))}
+                          <div 
+                            key={doc.id} 
+                            className="flex items-center justify-between gap-2 p-2 bg-gray-50 rounded transition border border-transparent hover:border-blue-100 group hover:bg-blue-50"
+                          >
+                            <a 
+                              href={`/uploads/${doc.filename}`} 
+                              target="_blank"
+                              className="flex items-center gap-2 text-sm text-gray-700 hover:text-blue-700 truncate flex-1"
+                            >
+                              <span className="text-lg">📄</span>
+                              <span className="truncate font-medium">{doc.nombre}</span>
+                            </a>
+
+                            {isAdmin && (
+                              <button 
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  deleteDocument(doc.filename);
+                                }}
+                                className="text-gray-400 hover:text-red-600 p-1.5 rounded-full hover:bg-red-100 transition"
+                                title="Eliminar este documento"
+                              >
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                              </button>
+                            )}
+                          </div>
+                        ))}
                      </div>
                    )}
                </div>
@@ -307,7 +334,8 @@ export default function SalaVirtual() {
            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
               <h3 className="font-bold text-gray-700 mb-4 flex items-center justify-between border-b pb-3">
                   <span className="flex items-center gap-2">📊 Resultados en Vivo</span>
-                  <span className="text-xs font-mono text-gray-500 bg-gray-100 px-2 py-1 rounded">Total Votos: {data.results.total.toFixed(4)}</span>
+                  {/* CAMBIO AQUÍ: toFixed(2) */}
+                  <span className="text-xs font-mono text-gray-500 bg-gray-100 px-2 py-1 rounded">Total Votos: {data.results.total.toFixed(2)}</span>
               </h3>
               {data.results.total > 0 ? (
                  <div className="space-y-5">
@@ -325,7 +353,8 @@ export default function SalaVirtual() {
                                    <div className="absolute top-0 left-0 w-full h-full bg-white opacity-20 animate-pulse"></div>
                                </div>
                             </div>
-                            <div className="text-xs text-gray-400 text-right mt-1 font-mono">Coef: {val.toFixed(4)}</div>
+                            {/* CAMBIO AQUÍ: toFixed(2) */}
+                            <div className="text-xs text-gray-400 text-right mt-1 font-mono">Coef: {val.toFixed(2)}</div>
                          </div>
                        )
                     })}
@@ -405,7 +434,7 @@ export default function SalaVirtual() {
                       <div className="bg-red-50 p-4 rounded-lg border border-red-100 text-center animate-pulse ring-1 ring-red-200">
                          <p className="text-xs text-red-700 font-bold mb-3 uppercase">⛔ Votación en Progreso</p>
                          <button onClick={closePoll} className="w-full bg-red-600 text-white py-2 rounded shadow hover:bg-red-700 font-bold text-sm transition">
-                            FINALIZAR AHORA
+                           FINALIZAR AHORA
                          </button>
                       </div>
                    ) : (
@@ -451,7 +480,8 @@ export default function SalaVirtual() {
                     <p className="text-lg font-bold text-blue-900">{user.nombre}</p>
                     <div className="flex items-center gap-2 mt-2">
                          <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-                         <p className="text-xs text-gray-600">Coeficiente asignado: <span className="font-bold">{user.coeficiente}</span></p>
+                         {/* Visualización simple */}
+                         <p className="text-xs text-gray-600">Coeficiente asignado: <span className="font-bold">{parseFloat(user.coeficiente).toFixed(2)}</span></p>
                     </div>
                 </div>
                 {VotingSection}

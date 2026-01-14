@@ -15,7 +15,6 @@ export async function GET() {
 export async function POST(request) {
   try {
     const body = await request.json();
-    // AÑADIDO: id_representante
     const { nombre, email, password, coeficiente, rol, id_representante } = body;
 
     if (!nombre || !email || !password) {
@@ -28,10 +27,10 @@ export async function POST(request) {
         nombre, 
         email, 
         password, 
-        coeficiente || 1.0000, 
+        coeficiente || 1.00, // CAMBIO: Valor por defecto a 2 decimales
         rol || 'User', 
         'Offline',
-        id_representante || null // Si viene vacío, guardamos NULL
+        id_representante || null 
       ]
     );
 
@@ -46,8 +45,6 @@ export async function DELETE(request) {
   try {
     const body = await request.json();
     const { id } = body;
-    // OJO: Si borras a alguien que es representante, la DB podría quejarse si no tienes configurado ON DELETE SET NULL, 
-    // pero por ahora lo dejamos simple.
     await pool.query('DELETE FROM usuarios WHERE id = ?', [id]);
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -59,14 +56,12 @@ export async function DELETE(request) {
 export async function PUT(request) {
   try {
     const body = await request.json();
-    // AÑADIDO: id_representante
     const { id, nombre, email, password, coeficiente, rol, id_representante } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'ID de usuario requerido' }, { status: 400 });
     }
 
-    // Convertimos id_representante vacío a null explícitamente
     const representanteFinal = id_representante ? id_representante : null;
 
     if (password && password.trim() !== '') {

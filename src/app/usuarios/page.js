@@ -11,9 +11,9 @@ export default function UsuariosPage() {
     nombre: '',
     email: '',
     password: '',
-    coeficiente: '1.0000',
+    coeficiente: '1.00', // CAMBIO: Inicializar con 2 decimales
     rol: 'User',
-    id_representante: '' // Nuevo campo
+    id_representante: ''
   });
 
   useEffect(() => {
@@ -36,22 +36,23 @@ export default function UsuariosPage() {
       nombre: '', 
       email: '', 
       password: '', 
-      coeficiente: '1.0000', 
+      coeficiente: '1.00', // CAMBIO: 2 decimales
       rol: 'User',
       id_representante: '' 
     });
     setShowModal(true);
   };
 
-  const handleEdit = (user) => {
+const handleEdit = (user) => {
     setEditingId(user.id);
     setFormData({
       nombre: user.nombre,
       email: user.email,
       password: '',
-      coeficiente: user.coeficiente,
+      // CAMBIO AQUÍ: Forzamos 2 decimales al cargar el dato en el input
+      coeficiente: parseFloat(user.coeficiente).toFixed(2), 
       rol: user.rol,
-      id_representante: user.id_representante || '' // Cargar representante si existe
+      id_representante: user.id_representante || ''
     });
     setShowModal(true);
   };
@@ -99,17 +100,15 @@ export default function UsuariosPage() {
 
   // --- LÓGICA DE PODERES ---
   
-  // Calcula quién le ha dado poder a un usuario específico
   const getPoderesRecibidos = (userId) => {
-    // Filtramos usuarios cuyo id_representante sea igual al userId
     return usuarios.filter(u => u.id_representante === userId);
   };
 
-  // Calcula el coeficiente total (Propio + Suma de representados)
   const calculateTotalCoeficiente = (user) => {
     const representados = getPoderesRecibidos(user.id);
     const sumaPoderes = representados.reduce((acc, curr) => acc + parseFloat(curr.coeficiente || 0), 0);
-    return (parseFloat(user.coeficiente || 0) + sumaPoderes).toFixed(4);
+    // CAMBIO: toFixed(2) para mostrar solo dos decimales en el total
+    return (parseFloat(user.coeficiente || 0) + sumaPoderes).toFixed(2);
   };
 
   return (
@@ -151,7 +150,6 @@ export default function UsuariosPage() {
                 <tr key={u.id} className="hover:bg-gray-50 transition">
                   <td className="p-4">
                     <div className="font-medium text-gray-800">{u.nombre}</div>
-                    {/* Si este usuario le dio el poder a alguien más, lo mostramos */}
                     {daPoderA && (
                       <div className="text-xs text-orange-600 font-semibold mt-1">
                         ↳ Poder cedido a: {daPoderA.nombre}
@@ -159,9 +157,12 @@ export default function UsuariosPage() {
                     )}
                   </td>
                   <td className="p-4 text-gray-600">{u.email}</td>
-                  <td className="p-4 text-gray-600 font-mono">{parseFloat(u.coeficiente).toFixed(4)}</td>
                   
-                  {/* COLUMNA DE PODERES */}
+                  {/* CAMBIO: Mostrar coeficiente base con 2 decimales */}
+                  <td className="p-4 text-gray-600 font-mono">
+                    {parseFloat(u.coeficiente).toFixed(2)}
+                  </td>
+                  
                   <td className="p-4 bg-blue-50/50 border-l border-blue-100">
                     <div className="font-bold text-blue-700 font-mono text-base">
                       {calculateTotalCoeficiente(u)}
@@ -227,7 +228,8 @@ export default function UsuariosPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Coeficiente</label>
-                  <input type="number" step="0.0001" name="coeficiente" required value={formData.coeficiente} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
+                  {/* CAMBIO: step="0.01" para permitir solo 2 decimales en el input */}
+                  <input type="number" step="0.01" name="coeficiente" required value={formData.coeficiente} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
                 </div>
               </div>
 
@@ -240,7 +242,6 @@ export default function UsuariosPage() {
                   </select>
                 </div>
 
-                {/* NUEVO: SELECCIÓN DE PODER / REPRESENTANTE */}
                 <div>
                   <label className="block text-sm font-medium text-orange-600 mb-1">Ceder Poder A</label>
                   <select 
@@ -251,7 +252,7 @@ export default function UsuariosPage() {
                   >
                     <option value="">-- Vota por sí mismo --</option>
                     {usuarios
-                      .filter(u => u.id !== editingId) // No se puede representar a sí mismo
+                      .filter(u => u.id !== editingId)
                       .map(u => (
                         <option key={u.id} value={u.id}>
                           {u.nombre}
