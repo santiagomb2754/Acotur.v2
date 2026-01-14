@@ -33,7 +33,6 @@ export async function GET() {
   }
 }
 
-// 2. DELETE: Borrar archivo y su referencia en BD
 export async function DELETE(request) {
   try {
     const { filename } = await request.json();
@@ -44,20 +43,26 @@ export async function DELETE(request) {
 
     const filePath = path.join(uploadDir, filename);
 
-    // PASO A: Borrar el archivo físico del disco
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath); 
+    // --- CAMBIO CLAVE: Bloque Try/Catch INDEPENDIENTE ---
+    // Intentamos borrar el archivo físico. Si falla, NO detenemos el proceso.
+    try {
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+        console.log(`Archivo físico eliminado: ${filename}`);
+      }
+    } catch (fileError) {
+      // Si falla (por permisos), solo lo avisamos en consola pero seguimos adelante
+      console.warn(`No se pudo borrar el archivo físico (posible error de permisos), pero se borrará de la BD. Error: ${fileError.message}`);
     }
+    // ----------------------------------------------------
 
-    // PASO B: Borrar la referencia en la Base de Datos
-    // Esto es necesario para que el archivo desaparezca de la "Sala Principal".
-    // Si no hacemos esto, la Sala intentará mostrar un archivo que ya no existe.
+    // PASO B: Borrar la referencia en la Base de Datos (Ahora sí se ejecutará siempre)
     await pool.query('DELETE FROM documentos WHERE filename = ?', [filename]);
 
     return NextResponse.json({ success: true });
 
   } catch (error) {
-    console.error("Error al eliminar:", error);
+    console.error("Error general al eliminar:", error);
     return NextResponse.json({ error: 'Error al eliminar' }, { status: 500 });
   }
 }
