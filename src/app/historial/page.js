@@ -1,20 +1,26 @@
 'use client';
 import { useEffect, useState } from 'react';
-// Importamos la librería del PDF y nuestro componente nuevo
-import { PDFDownloadLink } from '@react-pdf/renderer';
-import ReportePDF from '@/components/ReportePDF';
+import dynamic from 'next/dynamic';
+
+// TRUCO MAESTRO: Importamos el botón SIN Server Side Rendering (ssr: false)
+// Esto evita que el servidor intente leer la librería PDF y falle.
+const BotonDescargaPDF = dynamic(() => import('@/components/BotonDescargaPDF'), {
+  ssr: false,
+  loading: () => <span className="text-sm text-gray-400">Preparando descarga...</span>
+});
 
 export default function HistorialPage() {
   const [historial, setHistorial] = useState([]);
-  const [isClient, setIsClient] = useState(false); // Para controlar renderizado cliente
+  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
-    // 1. Cargar datos
     fetch('/api/historial')
       .then(res => res.json())
-      .then(data => setHistorial(data.reverse())); 
+      .then(data => {
+         if(Array.isArray(data)) setHistorial(data.reverse());
+      })
+      .catch(err => console.error(err));
     
-    // 2. Indicar que estamos en el cliente (para habilitar el botón PDF)
     setIsClient(true);
   }, []);
 
@@ -28,7 +34,6 @@ export default function HistorialPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-8 pb-10">
       
-      {/* Título Principal y Botón PDF */}
       <div className="flex flex-col md:flex-row items-center justify-between border-b pb-4 mt-6 gap-4">
         <div className="flex items-center gap-4">
             <h1 className="text-2xl font-bold text-gray-800">📜 Historial de Decisiones</h1>
@@ -37,30 +42,12 @@ export default function HistorialPage() {
             </span>
         </div>
 
-        {/* BOTÓN DE DESCARGA (Solo se muestra si hay datos y estamos en cliente) */}
+        {/* Renderizado Seguro: Solo mostramos el componente si estamos en el cliente */}
         {isClient && historial.length > 0 && (
-          <PDFDownloadLink
-            document={<ReportePDF historial={historial} />}
-            fileName="informe_votaciones.pdf"
-            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 shadow-sm transition-all text-sm"
-          >
-            {({ loading }) => (
-              <>
-                {loading ? 'Generando...' : (
-                    <>
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                        Descargar Informe PDF
-                    </>
-                )}
-              </>
-            )}
-          </PDFDownloadLink>
+          <BotonDescargaPDF historial={historial} />
         )}
       </div>
 
-      {/* ... Resto del código de renderizado (sin cambios) ... */}
       {historial.length === 0 ? (
         <div className="bg-white p-16 rounded-xl shadow-sm border border-gray-200 text-center">
             <div className="text-6xl mb-4">📭</div>
@@ -69,9 +56,10 @@ export default function HistorialPage() {
       ) : null}
           
       {historial.map(item => {
+        const resultados = item.resultados || {};
         let maxVal = -1;
         let winner = '';
-        Object.entries(item.resultados).forEach(([op, val]) => {
+        Object.entries(resultados).forEach(([op, val]) => {
             if(val > maxVal) { maxVal = val; winner = op; }
         });
 
@@ -113,7 +101,7 @@ export default function HistorialPage() {
                         </tr>
                     </thead>
                     <tbody>
-                        {Object.entries(item.resultados).map(([opcion, valor]) => {
+                        {Object.entries(resultados).map(([opcion, valor]) => {
                             const porcentaje = item.total > 0 ? (valor / item.total) * 100 : 0;
                             const isWinner = opcion === winner && item.total > 0;
                             return (
@@ -134,7 +122,7 @@ export default function HistorialPage() {
                         })}
                         <tr className="bg-gray-50 font-bold text-gray-900">
                             <td className="px-6 py-3 text-right">Total</td>
-                            <td className="px-6 py-3 text-center">{item.total.toFixed(2)}</td>
+                            <td className="px-6 py-3 text-center">{item.total ? item.total.toFixed(2) : '0.00'}</td>
                             <td className="px-6 py-3 text-right">100.00%</td>
                         </tr>
                     </tbody>
