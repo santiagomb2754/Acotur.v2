@@ -42,11 +42,10 @@ export default function HistorialPage() {
             </span>
         </div>
 
-        {/* COMENTAMOS ESTO PARA QUE LA PÁGINA VUELVA A FUNCIONAR */}
-        {/* {isClient && historial.length > 0 && (
+        {/* Renderizado Seguro: Solo mostramos el componente si estamos en el cliente */}
+        {isClient && historial.length > 0 && (
           <BotonDescargaPDF historial={historial} />
         )}
-        */}
       </div>
 
       {historial.length === 0 ? (

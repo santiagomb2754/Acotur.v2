@@ -9,9 +9,11 @@ export default function UsuariosPage() {
 
   const [formData, setFormData] = useState({
     nombre: '',
+    nombre_empresa: '',
+    nit: '',
     email: '',
     password: '',
-    coeficiente: '1.00', // CAMBIO: Inicializar con 2 decimales
+    coeficiente: '1.00',
     rol: 'User',
     id_representante: ''
   });
@@ -34,22 +36,25 @@ export default function UsuariosPage() {
     setEditingId(null);
     setFormData({ 
       nombre: '', 
+      nombre_empresa: '',
+      nit: '',
       email: '', 
       password: '', 
-      coeficiente: '1.00', // CAMBIO: 2 decimales
+      coeficiente: '1.00', 
       rol: 'User',
       id_representante: '' 
     });
     setShowModal(true);
   };
 
-const handleEdit = (user) => {
+  const handleEdit = (user) => {
     setEditingId(user.id);
     setFormData({
       nombre: user.nombre,
+      nombre_empresa: user.nombre_empresa || '',
+      nit: user.nit || '',
       email: user.email,
       password: '',
-      // CAMBIO AQUÍ: Forzamos 2 decimales al cargar el dato en el input
       coeficiente: parseFloat(user.coeficiente).toFixed(2), 
       rol: user.rol,
       id_representante: user.id_representante || ''
@@ -99,7 +104,6 @@ const handleEdit = (user) => {
   };
 
   // --- LÓGICA DE PODERES ---
-  
   const getPoderesRecibidos = (userId) => {
     return usuarios.filter(u => u.id_representante === userId);
   };
@@ -107,7 +111,6 @@ const handleEdit = (user) => {
   const calculateTotalCoeficiente = (user) => {
     const representados = getPoderesRecibidos(user.id);
     const sumaPoderes = representados.reduce((acc, curr) => acc + parseFloat(curr.coeficiente || 0), 0);
-    // CAMBIO: toFixed(2) para mostrar solo dos decimales en el total
     return (parseFloat(user.coeficiente || 0) + sumaPoderes).toFixed(2);
   };
 
@@ -131,7 +134,8 @@ const handleEdit = (user) => {
         <table className="w-full text-left">
           <thead className="bg-gray-100 text-gray-600 uppercase text-xs font-bold">
             <tr>
-              <th className="p-4">Nombre</th>
+              <th className="p-4">Usuario / Empresa</th>
+              <th className="p-4">NIT</th>
               <th className="p-4">Email</th>
               <th className="p-4">Coeficiente Base</th>
               <th className="p-4 bg-blue-50 text-blue-800 border-l border-blue-100">Poder Total</th>
@@ -149,16 +153,23 @@ const handleEdit = (user) => {
               return (
                 <tr key={u.id} className="hover:bg-gray-50 transition">
                   <td className="p-4">
-                    <div className="font-medium text-gray-800">{u.nombre}</div>
+                    <div className="font-bold text-gray-900">{u.nombre}</div>
+                    {u.nombre_empresa && (
+                        <div className="text-xs text-gray-500 font-medium">{u.nombre_empresa}</div>
+                    )}
                     {daPoderA && (
                       <div className="text-xs text-orange-600 font-semibold mt-1">
                         ↳ Poder cedido a: {daPoderA.nombre}
                       </div>
                     )}
                   </td>
+                  
+                  <td className="p-4 text-gray-600 font-mono text-xs">
+                    {u.nit || '-'}
+                  </td>
+
                   <td className="p-4 text-gray-600">{u.email}</td>
                   
-                  {/* CAMBIO: Mostrar coeficiente base con 2 decimales */}
                   <td className="p-4 text-gray-600 font-mono">
                     {parseFloat(u.coeficiente).toFixed(2)}
                   </td>
@@ -212,8 +223,18 @@ const handleEdit = (user) => {
             
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre Representante</label>
                 <input type="text" name="nombre" required value={formData.nombre} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre Empresa</label>
+                <input type="text" name="nombre_empresa" value={formData.nombre_empresa} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">NIT</label>
+                <input type="text" name="nit" value={formData.nit} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
 
               <div>
@@ -223,12 +244,12 @@ const handleEdit = (user) => {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Pass {editingId && <span className="text-xs font-normal">(Opcional)</span>}</label>
+                  {/* AQUÍ CAMBIÉ PASS POR CONTRASEÑA */}
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Contraseña {editingId && <span className="text-xs font-normal">(Opcional)</span>}</label>
                   <input type="text" name="password" required={!editingId} value={formData.password} onChange={handleChange} placeholder={editingId ? "Mantener igual" : ""} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Coeficiente</label>
-                  {/* CAMBIO: step="0.01" para permitir solo 2 decimales en el input */}
                   <input type="number" step="0.01" name="coeficiente" required value={formData.coeficiente} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
                 </div>
               </div>

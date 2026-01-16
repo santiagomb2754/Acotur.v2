@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 
-// GET: Obtener todos los usuarios
+// GET: Obtener todos los usuarios (Sin cambios, el SELECT * ya traerá los nuevos campos)
 export async function GET() {
   try {
     const [rows] = await pool.query('SELECT * FROM usuarios ORDER BY id ASC');
@@ -15,19 +15,23 @@ export async function GET() {
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { nombre, email, password, coeficiente, rol, id_representante } = body;
+    // AÑADIMOS nombre_empresa y nit AL DESTRUCTURING
+    const { nombre, nombre_empresa, nit, email, password, coeficiente, rol, id_representante } = body;
 
     if (!nombre || !email || !password) {
       return NextResponse.json({ error: 'Faltan datos obligatorios' }, { status: 400 });
     }
 
     await pool.query(
-      'INSERT INTO usuarios (nombre, email, password, coeficiente, rol, estado, id_representante) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      // AÑADIMOS LAS COLUMNAS AQUI
+      'INSERT INTO usuarios (nombre, nombre_empresa, nit, email, password, coeficiente, rol, estado, id_representante) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         nombre, 
+        nombre_empresa || '', // Si viene vacío, guarda cadena vacía
+        nit || '',            // Si viene vacío, guarda cadena vacía
         email, 
         password, 
-        coeficiente || 1.00, // CAMBIO: Valor por defecto a 2 decimales
+        coeficiente || 1.00, 
         rol || 'User', 
         'Offline',
         id_representante || null 
@@ -40,7 +44,7 @@ export async function POST(request) {
   }
 }
 
-// DELETE: Eliminar usuario
+// DELETE: Eliminar usuario (Sin cambios)
 export async function DELETE(request) {
   try {
     const body = await request.json();
@@ -56,7 +60,8 @@ export async function DELETE(request) {
 export async function PUT(request) {
   try {
     const body = await request.json();
-    const { id, nombre, email, password, coeficiente, rol, id_representante } = body;
+    // AÑADIMOS AQUI TAMBIEN
+    const { id, nombre, nombre_empresa, nit, email, password, coeficiente, rol, id_representante } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'ID de usuario requerido' }, { status: 400 });
@@ -66,13 +71,15 @@ export async function PUT(request) {
 
     if (password && password.trim() !== '') {
       await pool.query(
-        'UPDATE usuarios SET nombre = ?, email = ?, password = ?, coeficiente = ?, rol = ?, id_representante = ? WHERE id = ?',
-        [nombre, email, password, coeficiente, rol, representanteFinal, id]
+        // ACTUALIZAMOS LA QUERY CON LOS NUEVOS CAMPOS
+        'UPDATE usuarios SET nombre = ?, nombre_empresa = ?, nit = ?, email = ?, password = ?, coeficiente = ?, rol = ?, id_representante = ? WHERE id = ?',
+        [nombre, nombre_empresa, nit, email, password, coeficiente, rol, representanteFinal, id]
       );
     } else {
       await pool.query(
-        'UPDATE usuarios SET nombre = ?, email = ?, coeficiente = ?, rol = ?, id_representante = ? WHERE id = ?',
-        [nombre, email, coeficiente, rol, representanteFinal, id]
+        // ACTUALIZAMOS LA QUERY SIN PASSWORD
+        'UPDATE usuarios SET nombre = ?, nombre_empresa = ?, nit = ?, email = ?, coeficiente = ?, rol = ?, id_representante = ? WHERE id = ?',
+        [nombre, nombre_empresa, nit, email, coeficiente, rol, representanteFinal, id]
       );
     }
 
