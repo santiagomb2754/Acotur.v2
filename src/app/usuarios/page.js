@@ -1,11 +1,17 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import * as XLSX from 'xlsx'; // Importamos la librería
 
 export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [importing, setImporting] = useState(false); // Nuevo estado para carga de importación
   const [editingId, setEditingId] = useState(null);
+  const fileInputRef = useRef(null); // Referencia para el input oculto
+
+  // Estado para forzar actualización del cronómetro cada minuto
+  const [tick, setTick] = useState(0);
 
   const [formData, setFormData] = useState({
     nombre: '',
@@ -20,12 +26,36 @@ export default function UsuariosPage() {
 
   useEffect(() => {
     fetchUsuarios();
+    const timer = setInterval(() => {
+      setTick(t => t + 1);
+    }, 60000);
+    return () => clearInterval(timer);
   }, []);
 
   const fetchUsuarios = () => {
     fetch('/api/usuarios')
       .then(res => res.json())
       .then(data => setUsuarios(data));
+  };
+
+  // ... (Tus funciones getSessionDuration, handleChange, handleOpenCreate, handleEdit, handleSubmit, handleDelete se mantienen igual) ...
+  // COPIA AQUÍ TUS FUNCIONES EXISTENTES (getSessionDuration, etc...)
+  // Para ahorrar espacio en la respuesta, asumo que las mantienes igual.
+  
+  // --- FUNCIÓN NUEVA: CALCULAR TIEMPO DE SESIÓN ---
+  const getSessionDuration = (fechaLogin, estado) => {
+    if (estado !== 'Online' || !fechaLogin) return null;
+    const start = new Date(fechaLogin);
+    const now = new Date();
+    const diffMs = now - start;
+    if (diffMs < 0) return "Acaba de entrar";
+    const diffHrs = Math.floor((diffMs % 86400000) / 3600000);
+    const diffMins = Math.floor(((diffMs % 86400000) % 3600000) / 60000);
+    if (diffHrs === 0 && diffMins === 0) return "Menos de 1 min";
+    let result = "";
+    if (diffHrs > 0) result += `${diffHrs}h `;
+    result += `${diffMins}m`;
+    return result;
   };
 
   const handleChange = (e) => {
@@ -35,14 +65,8 @@ export default function UsuariosPage() {
   const handleOpenCreate = () => {
     setEditingId(null);
     setFormData({ 
-      nombre: '', 
-      nombre_empresa: '',
-      nit: '',
-      email: '', 
-      password: '', 
-      coeficiente: '1.00', 
-      rol: 'User',
-      id_representante: '' 
+      nombre: '', nombre_empresa: '', nit: '', email: '', 
+      password: '', coeficiente: '1.00', rol: 'User', id_representante: '' 
     });
     setShowModal(true);
   };
@@ -65,17 +89,14 @@ export default function UsuariosPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    
     const method = editingId ? 'PUT' : 'POST';
     const bodyData = editingId ? { ...formData, id: editingId } : formData;
-
     try {
       const res = await fetch('/api/usuarios', {
         method: method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(bodyData)
       });
-
       if (res.ok) {
         setShowModal(false);
         fetchUsuarios();
@@ -107,40 +128,168 @@ export default function UsuariosPage() {
   const getPoderesRecibidos = (userId) => {
     return usuarios.filter(u => u.id_representante === userId);
   };
-
   const calculateTotalCoeficiente = (user) => {
     const representados = getPoderesRecibidos(user.id);
     const sumaPoderes = representados.reduce((acc, curr) => acc + parseFloat(curr.coeficiente || 0), 0);
     return (parseFloat(user.coeficiente || 0) + sumaPoderes).toFixed(2);
   };
 
+
+  // ==========================================
+  // NUEVAS FUNCIONES DE EXPORTAR E IMPORTAR
+  // ==========================================
+
+  const handleExport = () => {
+    // 1. Preparamos los datos limpios para Excel
+    const dataToExport = usuarios.map(u => ({
+      Nombre_Representante: u.nombre,
+      Nombre_Empresa: u.nombre_empresa || '',
+      NIT: u.nit || '',
+      Email: u.email,
+      Password: '', // Dejamos vacío por seguridad, pero la columna existe para nuevos usuarios
+      Coeficiente: u.coeficiente,
+      Rol: u.rol
+    }));
+
+    // 2. Crear hoja de trabajo y libro
+    const ws = XLSX.utils.json_to_sheet(dataToExport);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Usuarios");
+
+    // 3. Descargar archivo
+    XLSX.writeFile(wb, "BaseDatos_Usuarios_Asamblea.xlsx");
+  };
+
+  const handleImportClick = () => {
+    // Simula clic en el input file oculto
+    fileInputRef.current.click();
+  };
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setImporting(true);
+
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try {
+        const bstr = evt.target.result;
+        const wb = XLSX.read(bstr, { type: 'binary' });
+        const wsName = wb.SheetNames[0];
+        const ws = wb.Sheets[wsName];
+        
+        // Convertimos Excel a JSON
+        const dataImported = XLSX.utils.sheet_to_json(ws);
+
+        if (dataImported.length === 0) {
+          alert("El archivo parece estar vacío");
+          setImporting(false);
+          return;
+        }
+
+        // Enviamos al backend para procesar
+        // IMPORTANTE: El backend debe saber manejar un array de usuarios
+        const res = await fetch('/api/usuarios/import', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dataImported)
+        });
+
+        const result = await res.json();
+
+        if (res.ok) {
+            alert(`Importación exitosa.\nRegistrados: ${result.created}\nOmitidos/Errores: ${result.errors}`);
+            fetchUsuarios();
+        } else {
+            alert(`Error en la importación: ${result.error || 'Desconocido'}`);
+        }
+
+      } catch (error) {
+        console.error("Error leyendo el archivo", error);
+        alert("Error procesando el archivo Excel. Asegúrate de usar el formato correcto.");
+      }
+      setImporting(false);
+      // Limpiar input para permitir subir el mismo archivo si es necesario
+      e.target.value = ''; 
+    };
+    reader.readAsBinaryString(file);
+  };
+
+
   return (
     <div className="max-w-7xl mx-auto p-4">
       
+      {/* Input oculto para cargar archivos */}
+      <input 
+        type="file" 
+        ref={fileInputRef} 
+        onChange={handleFileChange} 
+        accept=".xlsx, .xls, .csv" 
+        style={{ display: 'none' }} 
+      />
+
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-gray-800">Gestión de Usuarios y Poderes</h1>
-        <button 
-          onClick={handleOpenCreate}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 shadow-md transition-all"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-            <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
-          </svg>
-          Crear Usuario
-        </button>
+        <h1 className="text-2xl font-bold text-gray-800">Gestión de Usuarios y Control</h1>
+        
+        <div className="flex gap-2">
+            {/* BOTÓN EXPORTAR */}
+            <button 
+                onClick={handleExport}
+                className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 shadow-md transition-all"
+                title="Descargar plantilla con usuarios actuales"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Exportar
+            </button>
+
+            {/* BOTÓN IMPORTAR */}
+            <button 
+                onClick={handleImportClick}
+                disabled={importing}
+                className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 shadow-md transition-all disabled:opacity-50"
+            >
+                {importing ? (
+                    <span>Cargando...</span>
+                ) : (
+                    <>
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                        </svg>
+                        Importar
+                    </>
+                )}
+            </button>
+
+            {/* BOTÓN CREAR */}
+            <button 
+                onClick={handleOpenCreate}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 shadow-md transition-all ml-2"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
+                </svg>
+                Crear Usuario
+            </button>
+        </div>
       </div>
 
+      {/* ... (El resto de tu tabla y modal se mantiene igual) ... */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
         <table className="w-full text-left">
-          <thead className="bg-gray-100 text-gray-600 uppercase text-xs font-bold">
+           {/* ... Contenido de la tabla ... */}
+           {/* COPIA EL INTERIOR DE TU TABLA AQUÍ */}
+           <thead className="bg-gray-100 text-gray-600 uppercase text-xs font-bold">
             <tr>
               <th className="p-4">Usuario / Empresa</th>
               <th className="p-4">NIT</th>
               <th className="p-4">Email</th>
-              <th className="p-4">Coeficiente Base</th>
-              <th className="p-4 bg-blue-50 text-blue-800 border-l border-blue-100">Poder Total</th>
+              <th className="p-4">Poder Total</th>
               <th className="p-4">Rol</th>
               <th className="p-4 text-center">Estado</th>
+              <th className="p-4 text-center">Tiempo Activo</th>
               <th className="p-4 text-right">Acciones</th>
             </tr>
           </thead>
@@ -149,6 +298,7 @@ export default function UsuariosPage() {
               const representados = getPoderesRecibidos(u.id);
               const tienePoderes = representados.length > 0;
               const daPoderA = usuarios.find(rep => rep.id === u.id_representante);
+              const sessionTime = getSessionDuration(u.ultimo_login, u.estado);
 
               return (
                 <tr key={u.id} className="hover:bg-gray-50 transition">
@@ -167,12 +317,7 @@ export default function UsuariosPage() {
                   <td className="p-4 text-gray-600 font-mono text-xs">
                     {u.nit || '-'}
                   </td>
-
                   <td className="p-4 text-gray-600">{u.email}</td>
-                  
-                  <td className="p-4 text-gray-600 font-mono">
-                    {parseFloat(u.coeficiente).toFixed(2)}
-                  </td>
                   
                   <td className="p-4 bg-blue-50/50 border-l border-blue-100">
                     <div className="font-bold text-blue-700 font-mono text-base">
@@ -190,11 +335,26 @@ export default function UsuariosPage() {
                       {u.rol}
                     </span>
                   </td>
+                  
                   <td className="p-4 text-center">
                     <span className={`px-3 py-1 rounded-full text-xs font-bold text-white shadow-sm ${u.estado === 'Online' ? 'bg-green-500' : 'bg-gray-400'}`}>
                       {u.estado || 'Offline'}
                     </span>
                   </td>
+
+                  <td className="p-4 text-center">
+                    {u.estado === 'Online' && sessionTime ? (
+                      <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 border border-green-200">
+                        <svg className="-ml-0.5 mr-1.5 h-2 w-2 text-green-500 animate-pulse" fill="currentColor" viewBox="0 0 8 8">
+                          <circle cx="4" cy="4" r="3" />
+                        </svg>
+                        {sessionTime}
+                      </div>
+                    ) : (
+                      <span className="text-gray-400 text-xs">-</span>
+                    )}
+                  </td>
+
                   <td className="p-4 text-right flex justify-end gap-2">
                     <button onClick={() => handleEdit(u)} className="text-blue-500 hover:bg-blue-50 p-2 rounded-full transition">
                       <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -244,7 +404,6 @@ export default function UsuariosPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  {/* AQUÍ CAMBIÉ PASS POR CONTRASEÑA */}
                   <label className="block text-sm font-medium text-gray-700 mb-1">Contraseña {editingId && <span className="text-xs font-normal">(Opcional)</span>}</label>
                   <input type="text" name="password" required={!editingId} value={formData.password} onChange={handleChange} placeholder={editingId ? "Mantener igual" : ""} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
                 </div>
