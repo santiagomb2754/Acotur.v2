@@ -1,0 +1,21 @@
+[33m86361c0[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m HEAD@{0}: reset: moving to 86361c0
+[33m86361c0[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m HEAD@{1}: reset: moving to 86361c0
+[33m911b3f2[m[33m ([m[1;31morigin/main[m[33m)[m HEAD@{2}: checkout: moving from main to main
+[33m911b3f2[m[33m ([m[1;31morigin/main[m[33m)[m HEAD@{3}: commit: Agregado xlsx y nuevos campos
+[33m86361c0[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m HEAD@{4}: commit: Correccion, arreglo tabla usuarios y nuevos campos NIT/Empresa
+[33m21b0b32[m HEAD@{5}: commit: Desactivar PDF temporalmente para restaurar historial
+[33m6e70dd1[m HEAD@{6}: commit: Correccion PDF para servidor v2
+[33ma91d5ea[m HEAD@{7}: commit: Correccion PDF para servidor
+[33mcf8fba1[m HEAD@{8}: commit: Mejora visual historial y agregado reporte PDF
+[33mce8db19[m HEAD@{9}: commit: Mejorar borrado: Eliminar de BD incluso si falla archivo fisico
+[33mf92a81e[m HEAD@{10}: commit: Arreglo borrado de archivos y desactivo cache
+[33m7e818d6[m HEAD@{11}: commit: Actualización poderes
+[33mbce0fe9[m HEAD@{12}: commit: Implementacion de link de transmisión
+[33m18c6157[m HEAD@{13}: Branch: renamed refs/heads/main to refs/heads/main
+[33m18c6157[m HEAD@{15}: commit: Versión estable inicial completa
+[33mc4bcd6a[m HEAD@{16}: commit: Versión lista para subir a servidor - V1
+[33m445ac29[m HEAD@{17}: Branch: renamed refs/heads/main to refs/heads/main
+[33m445ac29[m HEAD@{19}: commit: Configuración inicial Next.js v2
+[33m1235f68[m HEAD@{20}: Branch: renamed refs/heads/master to refs/heads/main
+[33m1235f68[m HEAD@{22}: commit: Configuración inicial Next.js
+[33m0268743[m HEAD@{23}: commit (initial): Initial commit from Create Next App
