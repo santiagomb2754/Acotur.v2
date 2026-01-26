@@ -37,11 +37,7 @@ export default function UsuariosPage() {
       .then(res => res.json())
       .then(data => setUsuarios(data));
   };
-
-  // ... (Tus funciones getSessionDuration, handleChange, handleOpenCreate, handleEdit, handleSubmit, handleDelete se mantienen igual) ...
-  // COPIA AQUÍ TUS FUNCIONES EXISTENTES (getSessionDuration, etc...)
-  // Para ahorrar espacio en la respuesta, asumo que las mantienes igual.
-  
+ 
   // --- FUNCIÓN NUEVA: CALCULAR TIEMPO DE SESIÓN ---
   const getSessionDuration = (fechaLogin, estado) => {
     if (estado !== 'Online' || !fechaLogin) return null;

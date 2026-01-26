@@ -40,38 +40,35 @@ export default function LoginPage() {
     // CONTENEDOR PRINCIPAL: Ocupa toda la pantalla (h-screen) y todo el ancho (w-full)
     <div className="flex min-h-screen w-full bg-white overflow-hidden">
       
-      {/* --- IZQUIERDA: IMAGEN / BRANDING (55% del ancho en PC) --- 
-          Usamos w-0 lg:w-[55%] para darle un poco más de peso a la imagen visual.
-      */}
-      <div className="hidden lg:flex flex-col justify-center items-center w-[55%] bg-[#0f172a] relative overflow-hidden">
-        
-        {/* Fondo con degradado sofisticado y patrón sutil */}
-        <div className="absolute inset-0 bg-gradient-to-tr from-blue-900 via-[#0f172a] to-[#1e293b] opacity-90 z-10"></div>
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10 z-0"></div>
-        
-        {/* Efectos de luz ambiental */}
-        <div className="absolute -top-24 -left-24 w-96 h-96 bg-blue-600 rounded-full blur-[128px] opacity-40 z-20"></div>
-        <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-indigo-600 rounded-full blur-[128px] opacity-40 z-20"></div>
+      {/* IZQUIERDA */}
+      <div className="hidden lg:flex flex-col justify-center items-center w-[55%] bg-[#1c1f12] relative overflow-hidden">
 
-        {/* Contenido Visual */}
+        <div className="absolute inset-0 bg-gradient-to-tr from-[#3f4222] via-[#6b6f3b] to-[#8a9050] opacity-90 z-10"></div>
+        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10 z-0"></div>
+
+        <div className="absolute -top-24 -left-24 w-96 h-96 bg-[#6b6f3b] rounded-full blur-[128px] opacity-40 z-20"></div>
+        <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-[#4f532a] rounded-full blur-[128px] opacity-40 z-20"></div>
+
         <div className="relative z-30 p-12 text-center max-w-2xl">
-           <div className="mb-8 flex justify-center">
-             <div className="p-5 bg-white/5 rounded-2xl border border-white/10 shadow-2xl backdrop-blur-sm">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-20 w-20 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                </svg>
-             </div>
-           </div>
-           <h1 className="text-5xl font-bold text-white mb-6 tracking-tight leading-tight">
-             Sala de Asambleas <br/> <span className="text-blue-400">Virtual</span>
-           </h1>
-           <p className="text-gray-400 text-lg leading-relaxed">
-             Plataforma segura para la gestión democrática, votaciones en tiempo real y control de quórum automatizado.
-           </p>
+          <div className="mb-8 flex justify-center">
+            <div className="p-5 bg-white/5 rounded-2xl border border-white/10 shadow-2xl backdrop-blur-sm">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-20 w-20 text-[#aeb57a]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
+            </div>
+          </div>
+
+          <h1 className="text-5xl font-bold text-white mb-6 tracking-tight leading-tight">
+            Sala de Asambleas <br />
+            <span className="text-[#aeb57a]">Virtual</span>
+          </h1>
+
+          <p className="text-gray-300 text-lg leading-relaxed">
+            Plataforma segura para la gestión democrática, votaciones en tiempo real y control de quórum automatizado.
+          </p>
         </div>
 
-        {/* Footer pequeño en la zona oscura */}
-        <div className="absolute bottom-8 text-gray-600 text-xs z-30">
+        <div className="absolute bottom-8 text-gray-500 text-xs z-30">
           Powered by SecureVote System
         </div>
       </div>
@@ -169,9 +166,9 @@ export default function LoginPage() {
             <div>
               <button
                 type="submit"
-                disabled={loading}
-                className={`w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-bold text-white bg-blue-900 hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-900 transition-all ${loading ? 'opacity-75 cursor-not-allowed' : ''}`}
-              >
+              disabled={loading}
+              className={`w-full py-3 rounded-lg text-sm font-bold text-white bg-[#4f532a] hover:bg-[#6b6f3b] transition-all ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
+            >
                 {loading ? (
                   <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>

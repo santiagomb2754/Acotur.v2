@@ -26,3 +26,15 @@ body {
 input, select, textarea {
   color: #111827; /* Gris muy oscuro / Negro */
 }
+
+.border-blue-500 {
+    border-color: #C6D220;
+}
+
+.from-blue-800 {
+    --tw-gradient-from: #C6D220;
+
+}
+.border-blue-600 {
+    border-color: #C6D220;
+}

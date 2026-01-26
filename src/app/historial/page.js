@@ -1,18 +1,15 @@
 'use client';
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-
 // TRUCO MAESTRO: Importamos el botón SIN Server Side Rendering (ssr: false)
 // Esto evita que el servidor intente leer la librería PDF y falle.
 const BotonDescargaPDF = dynamic(() => import('@/components/BotonDescargaPDF'), {
   ssr: false,
   loading: () => <span className="text-sm text-gray-400">Preparando descarga...</span>
 });
-
 export default function HistorialPage() {
   const [historial, setHistorial] = useState([]);
   const [isClient, setIsClient] = useState(false);
-
   useEffect(() => {
     fetch('/api/historial')
       .then(res => res.json())
@@ -20,20 +17,16 @@ export default function HistorialPage() {
          if(Array.isArray(data)) setHistorial(data.reverse());
       })
       .catch(err => console.error(err));
-    
     setIsClient(true);
   }, []);
-
   const formatDate = (dateString) => {
     if (!dateString) return '-';
     return new Date(dateString).toLocaleString('es-CO', {
       day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
     });
   };
-
   return (
     <div className="max-w-5xl mx-auto space-y-8 pb-10">
-      
       <div className="flex flex-col md:flex-row items-center justify-between border-b pb-4 mt-6 gap-4">
         <div className="flex items-center gap-4">
             <h1 className="text-2xl font-bold text-gray-800">📜 Historial de Decisiones</h1>
@@ -41,20 +34,17 @@ export default function HistorialPage() {
                 {historial.length}
             </span>
         </div>
-
         {/* Renderizado Seguro: Solo mostramos el componente si estamos en el cliente */}
         {isClient && historial.length > 0 && (
           <BotonDescargaPDF historial={historial} />
         )}
       </div>
-
       {historial.length === 0 ? (
         <div className="bg-white p-16 rounded-xl shadow-sm border border-gray-200 text-center">
             <div className="text-6xl mb-4">📭</div>
             <p className="text-gray-500 text-lg">No hay registros de votaciones anteriores.</p>
         </div>
-      ) : null}
-          
+      ) : null}  
       {historial.map(item => {
         const resultados = item.resultados || {};
         let maxVal = -1;
@@ -62,7 +52,6 @@ export default function HistorialPage() {
         Object.entries(resultados).forEach(([op, val]) => {
             if(val > maxVal) { maxVal = val; winner = op; }
         });
-
         return (
           <div key={item.id} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-8">
             <div className="bg-gray-50 p-6 border-b border-gray-200">
@@ -80,17 +69,16 @@ export default function HistorialPage() {
                  </div>
                  <div className="flex gap-3">
                     <div className="text-center px-3 py-1 bg-white rounded border border-gray-200 shadow-sm">
-                        <span className="block text-[10px] text-gray-400 font-bold uppercase">Q. Inicio</span>
+                        <span className="block text-[10px] text-gray-400 font-bold uppercase">Quórum. Inicio</span>
                         <span className="font-mono font-bold text-blue-600">{parseFloat(item.quorum_inicio || 0).toFixed(2)}%</span>
                     </div>
                     <div className="text-center px-3 py-1 bg-white rounded border border-gray-200 shadow-sm">
-                        <span className="block text-[10px] text-gray-400 font-bold uppercase">Q. Final</span>
+                        <span className="block text-[10px] text-gray-400 font-bold uppercase">Quórum. Final</span>
                         <span className="font-mono font-bold text-gray-700">{parseFloat(item.quorum_fin || 0).toFixed(2)}%</span>
                     </div>
                  </div>
                </div>
             </div>
-            
             <div className="p-2">
                 <table className="w-full text-sm text-left">
                     <thead className="text-xs text-gray-700 uppercase bg-gray-50 border-b">
