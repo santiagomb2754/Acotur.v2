@@ -84,6 +84,12 @@ export default function UsuariosPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // --- NUEVA VALIDACIÓN EN FRONTEND ---
+    if (!formData.nombre.trim() && !formData.nombre_empresa.trim()) {
+        alert("Debes ingresar al menos un Nombre o un Nombre de Empresa.");
+        return;
+    }
     setLoading(true);
     const method = editingId ? 'PUT' : 'POST';
     const bodyData = editingId ? { ...formData, id: editingId } : formData;
@@ -302,17 +308,21 @@ export default function UsuariosPage() {
               const tienePoderes = representados.length > 0;
               const daPoderA = usuarios.find(rep => rep.id === u.id_representante);
               const sessionTime = getSessionDuration(u.ultimo_login, u.estado);
+              
+              // --- LÓGICA DE VISUALIZACIÓN DE NOMBRE ---
+              const nombrePrincipal = u.nombre || u.nombre_empresa || 'Sin Nombre';
+              const subtitulo = u.nombre && u.nombre_empresa ? u.nombre_empresa : null;
 
               return (
                 <tr key={u.id} className="hover:bg-gray-50 transition">
                   <td className="p-4">
-                    <div className="font-bold text-gray-900">{u.nombre}</div>
-                    {u.nombre_empresa && (
-                        <div className="text-xs text-gray-500 font-medium">{u.nombre_empresa}</div>
+                    <div className="font-bold text-gray-900">{nombrePrincipal}</div>
+                    {subtitulo && (
+                        <div className="text-xs text-gray-500 font-medium">{subtitulo}</div>
                     )}
                     {daPoderA && (
                       <div className="text-xs text-orange-600 font-semibold mt-1">
-                        ↳ Poder cedido a: {daPoderA.nombre}
+                        ↳ Poder cedido a: {daPoderA.nombre || daPoderA.nombre_empresa}
                       </div>
                     )}
                   </td>
@@ -328,7 +338,7 @@ export default function UsuariosPage() {
                     </div>
                     {tienePoderes && (
                       <div className="text-xs text-gray-500 mt-1">
-                        Recibe de: {representados.map(r => r.nombre.split(' ')[0]).join(', ')}
+                        Recibe de: {representados.map(r => (r.nombre || r.nombre_empresa).split(' ')[0]).join(', ')}
                       </div>
                     )}
                   </td>
@@ -348,10 +358,7 @@ export default function UsuariosPage() {
                   <td className="p-4 text-center">
                     {u.estado === 'Online' && sessionTime ? (
                       <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 border border-green-200">
-                        <svg className="-ml-0.5 mr-1.5 h-2 w-2 text-green-500 animate-pulse" fill="currentColor" viewBox="0 0 8 8">
-                          <circle cx="4" cy="4" r="3" />
-                        </svg>
-                        {sessionTime}
+                        <span className="animate-pulse mr-1">●</span> {sessionTime}
                       </div>
                     ) : (
                       <span className="text-gray-400 text-xs">-</span>
@@ -360,14 +367,14 @@ export default function UsuariosPage() {
 
                   <td className="p-4 text-right flex justify-end gap-2">
                     <button onClick={() => handleEdit(u)} className="text-blue-500 hover:bg-blue-50 p-2 rounded-full transition">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                      </svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+                        </svg>
                     </button>
-                    <button onClick={() => handleDelete(u.id, u.nombre)} className="text-red-500 hover:bg-red-50 p-2 rounded-full transition">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
+                    <button onClick={() => handleDelete(u.id, u.nombre, u.nombre_empresa)} className="text-red-500 hover:bg-red-50 p-2 rounded-full transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
+                        </svg>
                     </button>
                   </td>
                 </tr>
@@ -387,12 +394,13 @@ export default function UsuariosPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nombre Representante</label>
-                <input type="text" name="nombre" required value={formData.nombre} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
+                {/* QUITAMOS REQUIRED AQUI */}
+                <input type="text" name="nombre" value={formData.nombre} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" placeholder="Opcional si hay Empresa" />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nombre Empresa</label>
-                <input type="text" name="nombre_empresa" value={formData.nombre_empresa} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="text" name="nombre_empresa" value={formData.nombre_empresa} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" placeholder="Opcional si hay Nombre" />
               </div>
 
               <div>
@@ -438,7 +446,7 @@ export default function UsuariosPage() {
                       .filter(u => u.id !== editingId)
                       .map(u => (
                         <option key={u.id} value={u.id}>
-                          {u.nombre}
+                          {u.nombre || u.nombre_empresa}
                         </option>
                     ))}
                   </select>

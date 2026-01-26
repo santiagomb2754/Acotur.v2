@@ -312,7 +312,8 @@ export default function SalaVirtual() {
          <h1 className="text-2xl font-bold text-gray-800">Sala de Asamblea</h1>
          {!isAdmin && user && (
              <div className="text-right">
-                 <p className="text-sm font-bold text-gray-700">{user.nombre}</p>
+                 {/* CAMBIO AQUI: Nombre o Empresa */}
+                 <p className="text-sm font-bold text-gray-700">{user.nombre || user.nombre_empresa}</p>
                  <div className="flex items-center gap-2 justify-end">
                     <span className="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full border border-green-200">
                         Coef. Base: {parseFloat(user.coeficiente).toFixed(2)}
@@ -511,7 +512,7 @@ export default function SalaVirtual() {
                         <option value="abierta">Tipo: Texto Libre (Respuesta escrita)</option>
                       </select>
                       
-                      {/* Inputs condicionales según el tipo */}
+                      {/* Inputs condicionales según el tipo */} 
                       {pollType === 'unica' && (
                         <div>
                             <input 

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 
-// GET: Obtener todos los usuarios (Sin cambios, el SELECT * ya traerá los nuevos campos)
+// GET: Obtener todos los usuarios (Sin cambios)
 export async function GET() {
   try {
     const [rows] = await pool.query('SELECT * FROM usuarios ORDER BY id ASC');
@@ -15,20 +15,22 @@ export async function GET() {
 export async function POST(request) {
   try {
     const body = await request.json();
-    // AÑADIMOS nombre_empresa y nit AL DESTRUCTURING
     const { nombre, nombre_empresa, nit, email, password, coeficiente, rol, id_representante } = body;
 
-    if (!nombre || !email || !password) {
-      return NextResponse.json({ error: 'Faltan datos obligatorios' }, { status: 400 });
+    // --- CAMBIO AQUÍ: Validamos que exista AL MENOS uno de los dos nombres ---
+    const identificador = nombre || nombre_empresa;
+
+    if (!identificador || !email || !password) {
+      return NextResponse.json({ error: 'Debe ingresar al menos un Nombre o una Empresa, además del Email y Contraseña' }, { status: 400 });
     }
+    // ------------------------------------------------------------------------
 
     await pool.query(
-      // AÑADIMOS LAS COLUMNAS AQUI
       'INSERT INTO usuarios (nombre, nombre_empresa, nit, email, password, coeficiente, rol, estado, id_representante) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
-        nombre, 
-        nombre_empresa || '', // Si viene vacío, guarda cadena vacía
-        nit || '',            // Si viene vacío, guarda cadena vacía
+        nombre || '', // Si no hay nombre, guarda vacío
+        nombre_empresa || '', 
+        nit || '',
         email, 
         password, 
         coeficiente || 1.00, 
@@ -60,26 +62,28 @@ export async function DELETE(request) {
 export async function PUT(request) {
   try {
     const body = await request.json();
-    // AÑADIMOS AQUI TAMBIEN
     const { id, nombre, nombre_empresa, nit, email, password, coeficiente, rol, id_representante } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'ID de usuario requerido' }, { status: 400 });
     }
 
+    // --- VALIDACIÓN DE RESPALDO EN EDICIÓN ---
+    if (!nombre && !nombre_empresa) {
+         return NextResponse.json({ error: 'Debe existir un Nombre o una Empresa' }, { status: 400 });
+    }
+
     const representanteFinal = id_representante ? id_representante : null;
 
     if (password && password.trim() !== '') {
       await pool.query(
-        // ACTUALIZAMOS LA QUERY CON LOS NUEVOS CAMPOS
         'UPDATE usuarios SET nombre = ?, nombre_empresa = ?, nit = ?, email = ?, password = ?, coeficiente = ?, rol = ?, id_representante = ? WHERE id = ?',
-        [nombre, nombre_empresa, nit, email, password, coeficiente, rol, representanteFinal, id]
+        [nombre || '', nombre_empresa || '', nit, email, password, coeficiente, rol, representanteFinal, id]
       );
     } else {
       await pool.query(
-        // ACTUALIZAMOS LA QUERY SIN PASSWORD
         'UPDATE usuarios SET nombre = ?, nombre_empresa = ?, nit = ?, email = ?, coeficiente = ?, rol = ?, id_representante = ? WHERE id = ?',
-        [nombre, nombre_empresa, nit, email, coeficiente, rol, representanteFinal, id]
+        [nombre || '', nombre_empresa || '', nit, email, coeficiente, rol, representanteFinal, id]
       );
     }
 

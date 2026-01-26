@@ -94,13 +94,17 @@ export default function RootLayout({ children }) {
             )}
           </nav>
 
-          <div className="p-4 bg-[#181b21] border-t border-gray-700">
+        <div className="p-4 bg-[#181b21] border-t border-gray-700">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold">
-                  {usuario?.nombre?.charAt(0)}
+                  {/* CAMBIO: Inicial de nombre o empresa */}
+                  {(usuario?.nombre || usuario?.nombre_empresa || '?').charAt(0)}
                 </div>
                 <div className="overflow-hidden">
-                  <p className="text-sm font-semibold text-white truncate">{usuario?.nombre}</p>
+                  {/* CAMBIO: Mostrar nombre o empresa */}
+                  <p className="text-sm font-semibold text-white truncate">
+                    {usuario?.nombre || usuario?.nombre_empresa || 'Usuario'}
+                  </p>
                   <p className="text-xs text-green-400 flex items-center gap-1">
                     <span className="w-2 h-2 bg-green-500 rounded-full inline-block"></span> Online
                   </p>
