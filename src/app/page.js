@@ -544,17 +544,23 @@ export default function SalaVirtual() {
                           </div>
                       )}
 
-                      <button onClick={createPoll} className="w-full bg-blue-600 text-white py-2.5 rounded font-bold text-sm shadow hover:bg-blue-700 transition flex justify-center items-center gap-2 mt-2">
+                      <button
+                        onClick={createPoll}
+                        className="w-full bg-[#4f532a] text-white py-2.5 rounded font-bold text-sm shadow hover:bg-[#6b6f3b] transition flex justify-center items-center gap-2 mt-2"
+                      >
                         <span>LANZAR VOTACIÓN</span>
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
                       </button>
+
                     </div>
                   )}
                 </div>
               </div>
             </div>
           ) : (
-            // USER VIEW RIGHT COLUMN
+            // USER VIEW RIGHT COLUMN    
             <div className="sticky top-6">
                 <div className="bg-gradient-to-r from-blue-50 to-white border border-blue-100 p-5 rounded-xl mb-6 shadow-sm">
                     <p className="text-xs uppercase text-gray-400 font-bold tracking-wider mb-1">Bienvenido</p>

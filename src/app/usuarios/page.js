@@ -137,15 +137,22 @@ export default function UsuariosPage() {
 
   const handleExport = () => {
     // 1. Preparamos los datos limpios para Excel
-    const dataToExport = usuarios.map(u => ({
-      Nombre_Representante: u.nombre,
-      Nombre_Empresa: u.nombre_empresa || '',
-      NIT: u.nit || '',
-      Email: u.email,
-      Password: '', // Dejamos vacío por seguridad, pero la columna existe para nuevos usuarios
-      Coeficiente: u.coeficiente,
-      Rol: u.rol
-    }));
+    const dataToExport = usuarios.map(u => {
+      // Buscamos quién es el representante para poner su email
+      const representante = usuarios.find(r => r.id === u.id_representante);
+
+      return {
+        Nombre_Representante: u.nombre,
+        Nombre_Empresa: u.nombre_empresa || '',
+        NIT: u.nit || '',
+        Email: u.email,
+        Password: '', 
+        Coeficiente: u.coeficiente,
+        Rol: u.rol,
+        // ESTA ES LA NUEVA COLUMNA MAGICA
+        Email_Representante: representante ? representante.email : '' 
+      };
+    });
 
     // 2. Crear hoja de trabajo y libro
     const ws = XLSX.utils.json_to_sheet(dataToExport);
