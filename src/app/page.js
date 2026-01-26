@@ -120,7 +120,7 @@ export default function SalaVirtual() {
     
     // Configurar opciones según el tipo
     if (pollType === 'sino') {
-        opciones = ['Si', 'No', 'Abstención'];
+        opciones = ['Si', 'No'];
     } else if (pollType === 'abierta') {
         // IMPORTANTE: Usamos un identificador único para que el frontend detecte que es texto libre
         // incluso si el backend no guarda el campo 'type'.
@@ -506,7 +506,7 @@ export default function SalaVirtual() {
                         value={pollType}
                         onChange={e => setPollType(e.target.value)}
                       >
-                        <option value="sino">Tipo: Si / No / Abstención</option>
+                        <option value="sino">Tipo: Si / No </option>
                         <option value="unica">Tipo: Selección Única (Opciones)</option>
                         <option value="escala">Tipo: Escala Numérica</option>
                         <option value="abierta">Tipo: Texto Libre (Respuesta escrita)</option>

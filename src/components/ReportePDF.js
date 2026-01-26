@@ -1,5 +1,5 @@
 import React from 'react';
-import { Page, Text, View, Document, StyleSheet, Font } from '@react-pdf/renderer';
+import { Page, Text, View, Document, StyleSheet } from '@react-pdf/renderer';
 
 // Estilos "CSS" para el PDF
 const styles = StyleSheet.create({
@@ -13,7 +13,7 @@ const styles = StyleSheet.create({
   header: {
     marginBottom: 20,
     borderBottomWidth: 2,
-    borderBottomColor: '#2563EB', // Azul corporativo
+    borderBottomColor: '#2563EB',
     paddingBottom: 10,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -22,7 +22,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#1e3a8a', // Azul oscuro
+    color: '#1e3a8a',
     textTransform: 'uppercase',
   },
   date: {
@@ -36,8 +36,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   voteSection: {
-    marginBottom: 25,
-    break: 'avoid', // Evita que una tabla se corte a mitad de página
+    marginBottom: 30, // Un poco más de espacio entre votaciones
+    break: 'avoid', 
   },
   voteTitle: {
     fontSize: 14,
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
   metaItem: {
     marginRight: 15,
   },
-  // Tabla
+  // --- ESTILOS DE TABLAS ---
   table: {
     display: 'table',
     width: 'auto',
@@ -63,13 +63,14 @@ const styles = StyleSheet.create({
     borderColor: '#e5e7eb',
     borderRightWidth: 0,
     borderBottomWidth: 0,
+    marginBottom: 10,
   },
   tableRow: {
     margin: 'auto',
     flexDirection: 'row',
   },
   tableHeader: {
-    backgroundColor: '#eff6ff', // Azul muy claro
+    backgroundColor: '#eff6ff',
     fontWeight: 'bold',
   },
   tableCol: {
@@ -80,12 +81,37 @@ const styles = StyleSheet.create({
     borderColor: '#e5e7eb',
     padding: 6,
   },
+  
+  // Columnas Tabla Resumen
   colRespuesta: { width: '50%' },
   colVotos: { width: '25%', textAlign: 'center' },
   colPorc: { width: '25%', textAlign: 'right' },
-  
+
+  // --- NUEVAS COLUMNAS PARA EL DETALLE INDIVIDUAL ---
+  colDetalleUsuario: { width: '30%', fontSize: 8 },
+  colDetalleEmpresa: { width: '30%', fontSize: 8 },
+  colDetalleVoto: { width: '25%', fontSize: 8, textAlign: 'center' },
+  colDetalleCoef: { width: '15%', fontSize: 8, textAlign: 'right' },
+
   textBold: { fontWeight: 'bold' },
-  winnerRow: { backgroundColor: '#ecfdf5' }, // Verde muy claro para ganadores
+  winnerRow: { backgroundColor: '#ecfdf5' },
+  
+  // Separador de secciones dentro de la misma votación
+  divider: {
+    marginTop: 10,
+    marginBottom: 5,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+  },
+  auditTitle: {
+    fontSize: 9,
+    fontWeight: 'bold',
+    color: '#666',
+    marginTop: 10,
+    marginBottom: 5,
+    textTransform: 'uppercase',
+  },
+
   footer: {
     position: 'absolute',
     bottom: 30,
@@ -113,7 +139,7 @@ const ReportePDF = ({ historial }) => {
         <View style={styles.header}>
           <View>
             <Text style={styles.title}>Informe de Votaciones</Text>
-            <Text style={{fontSize: 10, color: '#666', marginTop: 4}}>Resultados Oficiales</Text>
+            <Text style={{fontSize: 10, color: '#666', marginTop: 4}}>Resultados Oficiales y Auditoría</Text>
           </View>
           <View>
             <Text style={styles.date}>{fechaReporte}</Text>
@@ -128,7 +154,7 @@ const ReportePDF = ({ historial }) => {
 
         {/* Listado de Votaciones */}
         {historial.map((item, index) => {
-           // Calcular ganador para resaltar en PDF
+           // Calcular ganador
            let maxVal = -1;
            let winner = '';
            Object.entries(item.resultados).forEach(([op, val]) => {
@@ -136,7 +162,7 @@ const ReportePDF = ({ historial }) => {
            });
 
            return (
-            <View key={item.id} style={styles.voteSection}>
+            <View key={item.id} style={styles.voteSection} wrap={false}>
               <Text style={styles.voteTitle}>{index + 1}. {item.pregunta}</Text>
               
               <View style={styles.metaData}>
@@ -147,9 +173,9 @@ const ReportePDF = ({ historial }) => {
                 <Text style={styles.metaItem}>ID: #{item.id}</Text>
               </View>
 
-              {/* Tabla de Resultados */}
+              {/* === TABLA 1: RESUMEN DE RESULTADOS === */}
+              <Text style={styles.auditTitle}>Resultados Consolidados</Text>
               <View style={styles.table}>
-                {/* Header Tabla */}
                 <View style={[styles.tableRow, styles.tableHeader]}>
                   <View style={[styles.tableCol, styles.colRespuesta]}>
                     <Text style={styles.textBold}>Respuesta</Text>
@@ -162,11 +188,9 @@ const ReportePDF = ({ historial }) => {
                   </View>
                 </View>
 
-                {/* Filas */}
                 {Object.entries(item.resultados).map(([opcion, valor]) => {
                    const porcentaje = item.total > 0 ? (valor / item.total) * 100 : 0;
                    const isWinner = opcion === winner && item.total > 0;
-
                    return (
                     <View key={opcion} style={[styles.tableRow, isWinner ? styles.winnerRow : {}]}>
                       <View style={[styles.tableCol, styles.colRespuesta]}>
@@ -184,7 +208,6 @@ const ReportePDF = ({ historial }) => {
                    );
                 })}
 
-                {/* Footer Tabla (Total) */}
                  <View style={[styles.tableRow, {backgroundColor: '#f9fafb'}]}>
                     <View style={[styles.tableCol, styles.colRespuesta]}>
                       <Text style={{fontWeight: 'bold', textAlign: 'right', paddingRight: 5}}>TOTAL</Text>
@@ -197,12 +220,54 @@ const ReportePDF = ({ historial }) => {
                     </View>
                   </View>
               </View>
+
+              {/* === TABLA 2: DETALLE INDIVIDUAL (AUDITORÍA) === */}
+              {item.detalles && item.detalles.length > 0 && (
+                <View>
+                   <Text style={styles.auditTitle}>Auditoría de Votos (Detalle Individual)</Text>
+                   <View style={styles.table}>
+                      {/* Cabecera Detalle */}
+                      <View style={[styles.tableRow, { backgroundColor: '#f3f4f6' }]}>
+                          <View style={[styles.tableCol, styles.colDetalleUsuario]}>
+                              <Text style={{fontWeight: 'bold', fontSize: 8}}>Usuario / Representante</Text>
+                          </View>
+                          <View style={[styles.tableCol, styles.colDetalleEmpresa]}>
+                              <Text style={{fontWeight: 'bold', fontSize: 8}}>Empresa</Text>
+                          </View>
+                          <View style={[styles.tableCol, styles.colDetalleVoto]}>
+                              <Text style={{fontWeight: 'bold', fontSize: 8}}>Voto Emitido</Text>
+                          </View>
+                          <View style={[styles.tableCol, styles.colDetalleCoef]}>
+                              <Text style={{fontWeight: 'bold', fontSize: 8}}>Coef.</Text>
+                          </View>
+                      </View>
+
+                      {/* Filas Detalle */}
+                      {item.detalles.map((voto, idx) => (
+                        <View key={idx} style={styles.tableRow}>
+                            <View style={[styles.tableCol, styles.colDetalleUsuario]}>
+                                <Text>{voto.nombre || 'Anonimo'}</Text>
+                            </View>
+                            <View style={[styles.tableCol, styles.colDetalleEmpresa]}>
+                                <Text>{voto.nombre_empresa || '-'}</Text>
+                            </View>
+                            <View style={[styles.tableCol, styles.colDetalleVoto]}>
+                                <Text>{voto.respuesta}</Text>
+                            </View>
+                            <View style={[styles.tableCol, styles.colDetalleCoef]}>
+                                <Text>{parseFloat(voto.coeficiente).toFixed(3)}</Text>
+                            </View>
+                        </View>
+                      ))}
+                   </View>
+                </View>
+              )}
             </View>
            );
         })}
 
         <Text style={styles.footer} render={({ pageNumber, totalPages }) => (
-          `Página ${pageNumber} de ${totalPages} - Sistema de Votaciones`
+          `Página ${pageNumber} de ${totalPages} - Sistema de Votaciones Acotur`
         )} fixed />
       </Page>
     </Document>
