@@ -14,9 +14,9 @@ export async function POST(request) {
     let updatedPowersCount = 0;
 
     // --- PASO 1: CREACIÓN / VERIFICACIÓN DE USUARIOS ---
-    // Primero nos aseguramos de que TODOS los usuarios del Excel existan en la BD.
     for (const u of usuarios) {
-      const nombre = u['Nombre_Representante'] || u['nombre'];
+      // Usamos || '' para asegurar que sean cadenas de texto vacías si no vienen
+      const nombre = u['Nombre_Representante'] || u['nombre'] || '';
       const empresa = u['Nombre_Empresa'] || u['nombre_empresa'] || '';
       const nit = u['NIT'] || u['nit'] || '';
       const email = u['Email'] || u['email'];
@@ -24,9 +24,12 @@ export async function POST(request) {
       const coeficiente = u['Coeficiente'] || u['coeficiente'] || 1.00;
       const rol = u['Rol'] || u['rol'] || 'User';
 
-      if (!nombre || !email) {
+      // --- CORRECCIÓN AQUÍ ---
+      // Validamos que exista el Email Y (al menos un Nombre O una Empresa)
+      // Si falta el email, O si faltan AMBOS nombres, entonces es un error.
+      if (!email || (!nombre && !empresa)) {
         errorCount++;
-        continue;
+        continue; // Saltamos al siguiente registro
       }
 
       try {
@@ -39,7 +42,7 @@ export async function POST(request) {
             );
             createdCount++;
         } else {
-            // Si ya existe, opcionalmente podríamos actualizar datos básicos aquí si quisieras
+            // Usuario ya existe, no hacemos nada (o podrías actualizar datos aquí)
         }
       } catch (dbError) {
         console.error("Error insertando usuario:", dbError);
@@ -48,10 +51,9 @@ export async function POST(request) {
     }
 
     // --- PASO 2: ASIGNACIÓN DE PODERES ---
-    // Ahora que todos existen, recorremos de nuevo para asignar los representantes usando el Email.
+    // (Esta parte queda igual, funciona bien)
     for (const u of usuarios) {
         const emailUsuario = u['Email'] || u['email'];
-        // Buscamos la columna nueva en el excel
         const emailRepresentante = u['Email_Representante'] || u['email_representante'];
 
         if (emailUsuario && emailRepresentante && emailRepresentante.trim() !== '') {
@@ -63,7 +65,6 @@ export async function POST(request) {
                     const idRepresentante = repData[0].id;
                     
                     // 2. Actualizamos el usuario para asignarle ese representante
-                    // Evitamos que se vote a sí mismo en el excel por error
                     if (emailUsuario !== emailRepresentante) {
                         await pool.query('UPDATE usuarios SET id_representante = ? WHERE email = ?', [idRepresentante, emailUsuario]);
                         updatedPowersCount++;
@@ -73,8 +74,7 @@ export async function POST(request) {
                 console.error(`Error asignando poder de ${emailUsuario} a ${emailRepresentante}`, err);
             }
         } else if (emailUsuario) {
-            // Si en el excel la columna viene vacía, quitamos el poder (opcional, pero recomendado para limpiar)
-            // Si prefieres que NO borre poderes existentes si la celda está vacía, borra este bloque else-if.
+            // Limpieza opcional de poderes si viene vacío en el excel
              await pool.query('UPDATE usuarios SET id_representante = NULL WHERE email = ?', [emailUsuario]);
         }
     }
