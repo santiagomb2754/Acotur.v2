@@ -18,7 +18,7 @@ export default function SalaVirtual() {
   // Estados Locales Admin
   const [baseInput, setBaseInput] = useState('');
   const [videoInput, setVideoInput] = useState('');
-  
+
   // Estados para creación de preguntas
   const [pollPregunta, setPollPregunta] = useState('');
   const [pollOpciones, setPollOpciones] = useState('');
@@ -30,7 +30,6 @@ export default function SalaVirtual() {
 
   useEffect(() => {
     let currentUserId = null; 
-
     if (typeof window !== 'undefined') {
         const u = JSON.parse(localStorage.getItem('usuario_asamblea'));
         setUser(u);
@@ -40,11 +39,17 @@ export default function SalaVirtual() {
     const fetchData = () => {
       const idToSend = currentUserId || user?.id;
       const url = idToSend ? `/api/asamblea?userId=${idToSend}` : '/api/asamblea';
-
+      
       fetch(url)
         .then(res => res.json())
         .then(resData => {
-            setData(resData);
+            // Solo actualizamos si hay cambios reales para evitar parpadeos innecesarios
+            setData(prev => {
+                if (JSON.stringify(prev) !== JSON.stringify(resData)) {
+                    return resData;
+                }
+                return prev;
+            });
         })
         .catch(err => console.error("Error fetching data:", err));
     };
@@ -78,7 +83,6 @@ export default function SalaVirtual() {
     if (!file) return alert("Selecciona un archivo primero");
     const formData = new FormData();
     formData.append('file', file);
-
     try {
       const res = await fetch('/api/upload', { method: 'POST', body: formData });
       if(res.ok) {
@@ -117,13 +121,10 @@ export default function SalaVirtual() {
   // Lógica de creación de preguntas
   const createPoll = async () => {
     let opciones = [];
-    
     // Configurar opciones según el tipo
     if (pollType === 'sino') {
         opciones = ['Si', 'No'];
     } else if (pollType === 'abierta') {
-        // IMPORTANTE: Usamos un identificador único para que el frontend detecte que es texto libre
-        // incluso si el backend no guarda el campo 'type'.
         opciones = ['__TEXTO_LIBRE__']; 
     } else if (pollType === 'escala') {
         const max = parseInt(pollOpciones) || 5; 
@@ -181,9 +182,17 @@ export default function SalaVirtual() {
     }
   };
 
-  // --- RENDER VIDEO ---
-  const RenderVideoContent = () => {
+  // --- LÓGICA DE VIDEO (CORREGIDA) ---
+  // Esta función extrae el ID de youtube de forma segura
+  const getYouTubeId = (url) => {
+    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+    const match = url.match(regExp);
+    return (match && match[2].length === 11) ? match[2] : null;
+  };
+
+  const renderVideoContent = () => {
     const url = data.video;
+
     if (!url) {
         return (
             <div className="text-center p-10">
@@ -193,10 +202,22 @@ export default function SalaVirtual() {
             </div>
         );
     }
+
+    // Detección mejorada de YouTube
     if (url.includes('youtube.com') || url.includes('youtu.be')) {
-        const videoId = url.includes('v=') ? url.split('v=')[1].split('&')[0] : url.split('/').pop();
-        return <iframe src={`https://www.youtube.com/embed/${videoId}`} className="w-full h-full absolute top-0 left-0" allowFullScreen />;
+        const videoId = getYouTubeId(url);
+        if (videoId) {
+            return (
+                <iframe 
+                    src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1`} 
+                    className="w-full h-full absolute top-0 left-0" 
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen 
+                />
+            );
+        }
     }
+
     const isZoom = url.includes('zoom');
     const isMeet = url.includes('meet.google');
 
@@ -224,6 +245,8 @@ export default function SalaVirtual() {
             </div>
         );
     }
+    
+    // Fallback genérico
     return <iframe src={url} className="w-full h-full absolute top-0 left-0" allowFullScreen />;
   };
 
@@ -233,9 +256,6 @@ export default function SalaVirtual() {
   // --- LÓGICA DE RENDERIZADO DE VOTACIÓN ---
   const renderPollInputs = () => {
       const poll = data.activePoll;
-      
-      // Detección robusta de pregunta abierta
-      // Comprobamos si el tipo es 'abierta' O si la única opción es el flag '__TEXTO_LIBRE__'
       const isAbierta = poll.type === 'abierta' || (poll.opciones && poll.opciones[0] === '__TEXTO_LIBRE__');
 
       // 1. TEXTO LIBRE (ABIERTA)
@@ -262,9 +282,7 @@ export default function SalaVirtual() {
               </div>
           );
       }
-
-      // 2. SELECCIÓN ÚNICA, SINO, ESCALA (Botones directos)
-      // Si no es abierta, renderizamos los botones normales
+      // 2. SELECCIÓN ÚNICA
       return (
           <div className="grid grid-cols-1 gap-3">
              {poll.opciones.map(op => (
@@ -312,7 +330,6 @@ export default function SalaVirtual() {
          <h1 className="text-2xl font-bold text-gray-800">Sala de Asamblea</h1>
          {!isAdmin && user && (
              <div className="text-right">
-                 {/* CAMBIO AQUI: Nombre o Empresa */}
                  <p className="text-sm font-bold text-gray-700">{user.nombre || user.nombre_empresa}</p>
                  <div className="flex items-center gap-2 justify-end">
                     <span className="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full border border-green-200">
@@ -329,11 +346,13 @@ export default function SalaVirtual() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* COLUMNA IZQUIERDA (Video y Datos) */}
+           {/* COLUMNA IZQUIERDA (Video y Datos) */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-black rounded-xl aspect-video flex items-center justify-center shadow-xl relative overflow-hidden group border border-gray-800">
-              <RenderVideoContent />
+              
+              {/* Aquí llamamos a la función en lugar de renderizar un componente anidado */}
+              {renderVideoContent()}
+
           </div>
 
           {/* TARJETAS INFO */}
@@ -399,9 +418,7 @@ export default function SalaVirtual() {
                        const val = data.results.opciones[op];
                        const porc = (val / data.results.total) * 100;
                        
-                       // Ocultamos el identificador interno si se llega a mostrar en resultados
                        const labelOp = op === '__TEXTO_LIBRE__' ? 'Votos Escritos' : op;
-
                        return (
                          <div key={op}>
                             <div className="flex justify-between text-sm mb-1 text-gray-700 font-bold">
@@ -423,8 +440,7 @@ export default function SalaVirtual() {
         </div>
 
         {/* COLUMNA DERECHA */}
-        <div className="space-y-6">
-          
+        <div className="space-y-6">      
           {/* PANEL ADMIN */}
           {isAdmin ? (
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-lg ring-1 ring-black/5">
@@ -463,7 +479,6 @@ export default function SalaVirtual() {
                     <button onClick={updateVideo} className="bg-gray-800 text-white px-4 rounded font-bold text-sm hover:bg-black transition">Set</button>
                   </div> 
                 </div>
-
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Subir Documento</label>
                   <div className="flex items-center gap-2 mt-1 border border-dashed border-gray-300 p-2 rounded bg-gray-50 hover:bg-gray-100 transition">
@@ -484,8 +499,7 @@ export default function SalaVirtual() {
                 {/* 4. GESTIÓN VOTACIÓN (MEJORADO) */}
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase mb-3 block tracking-wider">Crear Votación</label>
-                  
-                  {data.activePoll ? (
+                   {data.activePoll ? (
                       <div className="bg-red-50 p-4 rounded-lg border border-red-100 text-center animate-pulse ring-1 ring-red-200">
                          <p className="text-xs text-red-700 font-bold mb-3 uppercase">⛔ Votación en Progreso</p>
                          <button onClick={closePoll} className="w-full bg-red-600 text-white py-2 rounded shadow hover:bg-red-700 font-bold text-sm transition">
@@ -511,8 +525,7 @@ export default function SalaVirtual() {
                         <option value="escala">Tipo: Escala Numérica</option>
                         <option value="abierta">Tipo: Texto Libre (Respuesta escrita)</option>
                       </select>
-                      
-                      {/* Inputs condicionales según el tipo */} 
+                       {/* Inputs condicionales según el tipo */} 
                       {pollType === 'unica' && (
                         <div>
                             <input 
@@ -561,7 +574,7 @@ export default function SalaVirtual() {
               </div>
             </div>
           ) : (
-            // USER VIEW RIGHT COLUMN    
+            // USER VIEW RIGHT COLUMN     
             <div className="sticky top-6">
                 <div className="bg-gradient-to-r from-blue-50 to-white border border-blue-100 p-5 rounded-xl mb-6 shadow-sm">
                     <p className="text-xs uppercase text-gray-400 font-bold tracking-wider mb-1">Bienvenido</p>
