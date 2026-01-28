@@ -1,14 +1,14 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
-import * as XLSX from 'xlsx'; // Importamos la librería
+import * as XLSX from 'xlsx';
 
 export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [importing, setImporting] = useState(false); // Nuevo estado para carga de importación
+  const [importing, setImporting] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const fileInputRef = useRef(null); // Referencia para el input oculto
+  const fileInputRef = useRef(null);
 
   // Estado para forzar actualización del cronómetro cada minuto
   const [tick, setTick] = useState(0);
@@ -38,7 +38,7 @@ export default function UsuariosPage() {
       .then(data => setUsuarios(data));
   };
  
-  // --- FUNCIÓN NUEVA: CALCULAR TIEMPO DE SESIÓN ---
+  // --- CALCULAR TIEMPO DE SESIÓN ---
   const getSessionDuration = (fechaLogin, estado) => {
     if (estado !== 'Online' || !fechaLogin) return null;
     const start = new Date(fechaLogin);
@@ -53,6 +53,10 @@ export default function UsuariosPage() {
     result += `${diffMins}m`;
     return result;
   };
+
+  // --- NUEVO: CALCULAR USUARIOS ONLINE (EXCLUYENDO ADMINS) ---
+  // Filtramos: Que esté 'Online' Y que NO sea 'Admin'
+  const onlineCount = usuarios.filter(u => u.estado === 'Online' && u.rol !== 'Admin').length;
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -85,7 +89,6 @@ export default function UsuariosPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    // --- NUEVA VALIDACIÓN EN FRONTEND ---
     if (!formData.nombre.trim() && !formData.nombre_empresa.trim()) {
         alert("Debes ingresar al menos un Nombre o un Nombre de Empresa.");
         return;
@@ -126,7 +129,6 @@ export default function UsuariosPage() {
     }
   };
 
-  // --- LÓGICA DE PODERES ---
   const getPoderesRecibidos = (userId) => {
     return usuarios.filter(u => u.id_representante === userId);
   };
@@ -136,17 +138,9 @@ export default function UsuariosPage() {
     return (parseFloat(user.coeficiente || 0) + sumaPoderes).toFixed(2);
   };
 
-
-  // ==========================================
-  // NUEVAS FUNCIONES DE EXPORTAR E IMPORTAR
-  // ==========================================
-
   const handleExport = () => {
-    // 1. Preparamos los datos limpios para Excel
     const dataToExport = usuarios.map(u => {
-      // Buscamos quién es el representante para poner su email
       const representante = usuarios.find(r => r.id === u.id_representante);
-
       return {
         Nombre_Representante: u.nombre,
         Nombre_Empresa: u.nombre_empresa || '',
@@ -155,22 +149,17 @@ export default function UsuariosPage() {
         Password: '', 
         Coeficiente: u.coeficiente,
         Rol: u.rol,
-        // ESTA ES LA NUEVA COLUMNA MAGICA
         Email_Representante: representante ? representante.email : '' 
       };
     });
 
-    // 2. Crear hoja de trabajo y libro
     const ws = XLSX.utils.json_to_sheet(dataToExport);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Usuarios");
-
-    // 3. Descargar archivo
     XLSX.writeFile(wb, "BaseDatos_Usuarios_Asamblea.xlsx");
   };
 
   const handleImportClick = () => {
-    // Simula clic en el input file oculto
     fileInputRef.current.click();
   };
 
@@ -188,7 +177,6 @@ export default function UsuariosPage() {
         const wsName = wb.SheetNames[0];
         const ws = wb.Sheets[wsName];
         
-        // Convertimos Excel a JSON
         const dataImported = XLSX.utils.sheet_to_json(ws);
 
         if (dataImported.length === 0) {
@@ -197,8 +185,6 @@ export default function UsuariosPage() {
           return;
         }
 
-        // Enviamos al backend para procesar
-        // IMPORTANTE: El backend debe saber manejar un array de usuarios
         const res = await fetch('/api/usuarios/import', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -219,7 +205,6 @@ export default function UsuariosPage() {
         alert("Error procesando el archivo Excel. Asegúrate de usar el formato correcto.");
       }
       setImporting(false);
-      // Limpiar input para permitir subir el mismo archivo si es necesario
       e.target.value = ''; 
     };
     reader.readAsBinaryString(file);
@@ -229,7 +214,6 @@ export default function UsuariosPage() {
   return (
     <div className="max-w-7xl mx-auto p-4">
       
-      {/* Input oculto para cargar archivos */}
       <input 
         type="file" 
         ref={fileInputRef} 
@@ -239,10 +223,24 @@ export default function UsuariosPage() {
       />
 
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-gray-800">Gestión de Usuarios y Control</h1>
+        
+        {/* --- CAMBIO VISUAL AQUÍ: Agrupamos Título + Indicador --- */}
+        <div className="flex items-center gap-4">
+            <h1 className="text-2xl font-bold text-gray-800">Gestión de Usuarios y Control</h1>
+            
+            {/* INDICADOR SUTIL DE ONLINE (SOLO USUARIOS) */}
+            <div className="flex items-center gap-2 bg-white px-3 py-1 rounded-full border border-gray-200 shadow-sm">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${onlineCount > 0 ? 'bg-green-400' : 'bg-gray-300'}`}></span>
+                  <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${onlineCount > 0 ? 'bg-green-500' : 'bg-gray-400'}`}></span>
+                </span>
+                <span className="text-xs font-semibold text-gray-600">
+                   {onlineCount} {onlineCount === 1 ? 'conectado' : 'conectados'}
+                </span>
+            </div>
+        </div>
         
         <div className="flex gap-2">
-            {/* BOTÓN EXPORTAR */}
             <button 
                 onClick={handleExport}
                 className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 shadow-md transition-all"
@@ -254,7 +252,6 @@ export default function UsuariosPage() {
                 Exportar
             </button>
 
-            {/* BOTÓN IMPORTAR */}
             <button 
                 onClick={handleImportClick}
                 disabled={importing}
@@ -272,7 +269,6 @@ export default function UsuariosPage() {
                 )}
             </button>
 
-            {/* BOTÓN CREAR */}
             <button 
                 onClick={handleOpenCreate}
                 className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 shadow-md transition-all ml-2"
@@ -285,12 +281,9 @@ export default function UsuariosPage() {
         </div>
       </div>
 
-      {/* ... (El resto de tu tabla y modal se mantiene igual) ... */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
         <table className="w-full text-left">
-           {/* ... Contenido de la tabla ... */}
-           {/* COPIA EL INTERIOR DE TU TABLA AQUÍ */}
-           <thead className="bg-gray-100 text-gray-600 uppercase text-xs font-bold">
+          <thead className="bg-gray-100 text-gray-600 uppercase text-xs font-bold">
             <tr>
               <th className="p-4">Usuario / Empresa</th>
               <th className="p-4">NIT</th>
@@ -309,7 +302,6 @@ export default function UsuariosPage() {
               const daPoderA = usuarios.find(rep => rep.id === u.id_representante);
               const sessionTime = getSessionDuration(u.ultimo_login, u.estado);
               
-              // --- LÓGICA DE VISUALIZACIÓN DE NOMBRE ---
               const nombrePrincipal = u.nombre || u.nombre_empresa || 'Sin Nombre';
               const subtitulo = u.nombre && u.nombre_empresa ? u.nombre_empresa : null;
 
@@ -394,7 +386,6 @@ export default function UsuariosPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nombre Representante</label>
-                {/* QUITAMOS REQUIRED AQUI */}
                 <input type="text" name="nombre" value={formData.nombre} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" placeholder="Opcional si hay Empresa" />
               </div>
 

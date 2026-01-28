@@ -320,7 +320,7 @@ export default function SalaVirtual() {
           </div>
         )}
     </div>
-  );
+  ); 
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-20 p-4">

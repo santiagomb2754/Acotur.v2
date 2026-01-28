@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 
-// GET: Obtener todos los usuarios (Sin cambios)
+// GET: Obtener todos los usuarios
 export async function GET() {
   try {
     const [rows] = await pool.query('SELECT * FROM usuarios ORDER BY id ASC');
@@ -17,18 +17,16 @@ export async function POST(request) {
     const body = await request.json();
     const { nombre, nombre_empresa, nit, email, password, coeficiente, rol, id_representante } = body;
 
-    // --- CAMBIO AQUÍ: Validamos que exista AL MENOS uno de los dos nombres ---
     const identificador = nombre || nombre_empresa;
 
     if (!identificador || !email || !password) {
       return NextResponse.json({ error: 'Debe ingresar al menos un Nombre o una Empresa, además del Email y Contraseña' }, { status: 400 });
     }
-    // ------------------------------------------------------------------------
 
     await pool.query(
       'INSERT INTO usuarios (nombre, nombre_empresa, nit, email, password, coeficiente, rol, estado, id_representante) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
-        nombre || '', // Si no hay nombre, guarda vacío
+        nombre || '', 
         nombre_empresa || '', 
         nit || '',
         email, 
@@ -46,7 +44,7 @@ export async function POST(request) {
   }
 }
 
-// DELETE: Eliminar usuario (Sin cambios)
+// DELETE: Eliminar usuario
 export async function DELETE(request) {
   try {
     const body = await request.json();
@@ -68,7 +66,6 @@ export async function PUT(request) {
       return NextResponse.json({ error: 'ID de usuario requerido' }, { status: 400 });
     }
 
-    // --- VALIDACIÓN DE RESPALDO EN EDICIÓN ---
     if (!nombre && !nombre_empresa) {
          return NextResponse.json({ error: 'Debe existir un Nombre o una Empresa' }, { status: 400 });
     }

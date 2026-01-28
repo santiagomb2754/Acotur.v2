@@ -127,7 +127,7 @@ function TarjetaVotacion({ item, formatDate }) {
                                         </span>
                                     </td>
                                     <td className="px-4 py-2 text-right font-mono text-slate-600">
-                                        {parseFloat(voto.coeficiente).toFixed(3)}
+                                        {parseFloat(voto.coeficiente).toFixed(2)}
                                     </td>
                                 </tr>
                             ))
