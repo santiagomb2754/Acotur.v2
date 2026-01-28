@@ -10,7 +10,7 @@ export default function UsuariosPage() {
   const [editingId, setEditingId] = useState(null);
   const fileInputRef = useRef(null);
 
-  // Estado para forzar actualización del cronómetro cada minuto
+  // Estado para forzar actualización del cronómetro CADA SEGUNDO en la UI
   const [tick, setTick] = useState(0);
 
   const [formData, setFormData] = useState({
@@ -25,11 +25,26 @@ export default function UsuariosPage() {
   });
 
   useEffect(() => {
+    // 1. Carga inicial
     fetchUsuarios();
-    const timer = setInterval(() => {
+
+    // 2. Actualizamos el "tick" cada segundo para mover el reloj visualmente
+    const timerTick = setInterval(() => {
       setTick(t => t + 1);
-    }, 60000);
-    return () => clearInterval(timer);
+    }, 1000);
+
+    // 3. CLAVE PARA SINCRONIZACIÓN: 
+    // Recargamos los datos de la base de datos cada 2 segundos.
+    // Esto asegura que si un usuario hace logout/login, el Admin obtenga 
+    // la NUEVA hora de inicio y no siga contando con la vieja.
+    const dataPoller = setInterval(() => {
+        fetchUsuarios();
+    }, 2000);
+
+    return () => {
+        clearInterval(timerTick);
+        clearInterval(dataPoller);
+    };
   }, []);
 
   const fetchUsuarios = () => {
@@ -38,24 +53,30 @@ export default function UsuariosPage() {
       .then(data => setUsuarios(data));
   };
  
-  // --- CALCULAR TIEMPO DE SESIÓN ---
+  // --- CALCULAR TIEMPO DE SESIÓN (FORMATO CRONÓMETRO HH:MM:SS) ---
   const getSessionDuration = (fechaLogin, estado) => {
+    // Si no es Online o no hay fecha, no hay cronómetro
     if (estado !== 'Online' || !fechaLogin) return null;
-    const start = new Date(fechaLogin);
-    const now = new Date();
-    const diffMs = now - start;
-    if (diffMs < 0) return "Acaba de entrar";
-    const diffHrs = Math.floor((diffMs % 86400000) / 3600000);
-    const diffMins = Math.floor(((diffMs % 86400000) % 3600000) / 60000);
-    if (diffHrs === 0 && diffMins === 0) return "Menos de 1 min";
-    let result = "";
-    if (diffHrs > 0) result += `${diffHrs}h `;
-    result += `${diffMins}m`;
-    return result;
+    
+    const start = new Date(fechaLogin).getTime();
+    const now = new Date().getTime();
+    const diff = now - start;
+
+    // Si la diferencia es negativa (reloj del cliente desajustado), mostramos 00
+    if (diff < 0) return "00:00:00";
+
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+    const h = hours < 10 ? "0" + hours : hours;
+    const m = minutes < 10 ? "0" + minutes : minutes;
+    const s = seconds < 10 ? "0" + seconds : seconds;
+
+    return `${h}:${m}:${s}`;
   };
 
-  // --- NUEVO: CALCULAR USUARIOS ONLINE (EXCLUYENDO ADMINS) ---
-  // Filtramos: Que esté 'Online' Y que NO sea 'Admin'
+  // --- CALCULAR USUARIOS ONLINE (EXCLUYENDO ADMINS) ---
   const onlineCount = usuarios.filter(u => u.estado === 'Online' && u.rol !== 'Admin').length;
 
   const handleChange = (e) => {
@@ -104,7 +125,7 @@ export default function UsuariosPage() {
       });
       if (res.ok) {
         setShowModal(false);
-        fetchUsuarios();
+        fetchUsuarios(); // Refrescar lista inmediata
         setEditingId(null);
       } else {
         alert('Error al guardar');
@@ -224,11 +245,10 @@ export default function UsuariosPage() {
 
       <div className="flex justify-between items-center mb-6">
         
-        {/* --- CAMBIO VISUAL AQUÍ: Agrupamos Título + Indicador --- */}
+        {/* --- Agrupamos Título + Indicador --- */}
         <div className="flex items-center gap-4">
             <h1 className="text-2xl font-bold text-gray-800">Gestión de Usuarios y Control</h1>
             
-            {/* INDICADOR SUTIL DE ONLINE (SOLO USUARIOS) */}
             <div className="flex items-center gap-2 bg-white px-3 py-1 rounded-full border border-gray-200 shadow-sm">
                 <span className="relative flex h-2.5 w-2.5">
                   <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${onlineCount > 0 ? 'bg-green-400' : 'bg-gray-300'}`}></span>
@@ -300,6 +320,8 @@ export default function UsuariosPage() {
               const representados = getPoderesRecibidos(u.id);
               const tienePoderes = representados.length > 0;
               const daPoderA = usuarios.find(rep => rep.id === u.id_representante);
+              
+              // Se actualiza cada segundo gracias al estado 'tick' y los datos frescos
               const sessionTime = getSessionDuration(u.ultimo_login, u.estado);
               
               const nombrePrincipal = u.nombre || u.nombre_empresa || 'Sin Nombre';
@@ -349,8 +371,9 @@ export default function UsuariosPage() {
 
                   <td className="p-4 text-center">
                     {u.estado === 'Online' && sessionTime ? (
-                      <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 border border-green-200">
-                        <span className="animate-pulse mr-1">●</span> {sessionTime}
+                      <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 border border-green-200" title="Horas:Minutos:Segundos">
+                        <span className="animate-pulse mr-1">●</span> 
+                        <span className="font-mono">{sessionTime}</span>
                       </div>
                     ) : (
                       <span className="text-gray-400 text-xs">-</span>
@@ -456,4 +479,4 @@ export default function UsuariosPage() {
       )}
     </div>
   );
-}
+} 
