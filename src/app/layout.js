@@ -23,22 +23,19 @@ export default function RootLayout({ children }) {
     }
   }, [pathname, router]);
 
-  // 2. NUEVO: SINCRONIZADOR DE DATOS REALES (Evita que el tiempo se pegue)
-  // Consulta la base de datos para asegurarse que 'ultimo_login' es el real y no el viejo del localStorage
+  // 2. SINCRONIZADOR DE DATOS REALES
   useEffect(() => {
     if (!usuario || !usuario.id) return;
 
     const fetchFreshData = async () => {
       try {
-        const res = await fetch('/api/usuarios'); // Usamos el mismo endpoint que el admin para total sincronía
+        const res = await fetch('/api/usuarios'); 
         if (res.ok) {
             const users = await res.json();
             const me = users.find(u => u.id === usuario.id);
             
-            // Si hay datos nuevos en la BD (ej: nueva fecha login), actualizamos el estado local
             if (me && (me.ultimo_login !== usuario.ultimo_login || me.estado !== usuario.estado)) {
                setUsuario(prev => ({ ...prev, ...me }));
-               // Opcional: mantener el localStorage fresco también
                localStorage.setItem('usuario_asamblea', JSON.stringify({ ...usuario, ...me }));
             }
         }
@@ -47,7 +44,6 @@ export default function RootLayout({ children }) {
       }
     };
 
-    // Ejecutamos inmediatamente al montar y luego cada 2 segundos
     fetchFreshData();
     const syncer = setInterval(fetchFreshData, 2000);
 
@@ -55,14 +51,26 @@ export default function RootLayout({ children }) {
   }, [usuario?.id, usuario?.ultimo_login, usuario?.estado]); 
 
 
-  // 3. LÓGICA DEL CRONÓMETRO PERSONAL (Ahora usa los datos frescos del paso 2)
+  // 3. LÓGICA DEL CRONÓMETRO + AUTO-CIERRE DE SESIÓN (8 HORAS)
   useEffect(() => {
     let interval;
+    // 8 Horas en milisegundos: 8 horas * 60 min * 60 seg * 1000 ms
+    const MAX_SESSION_MS = 8 * 60 * 60 * 1000; 
+
     if (usuario && usuario.ultimo_login && usuario.estado === 'Online') {
       interval = setInterval(() => {
         const start = new Date(usuario.ultimo_login).getTime();
         const now = new Date().getTime();
         const diff = now - start;
+
+        // --- INICIO DEL AJUSTE: Cierre automático ---
+        if (diff > MAX_SESSION_MS) {
+            clearInterval(interval);
+            handleLogout(); // Cierra sesión forzosamente
+            alert("Tu sesión ha expirado por inactividad."); // Opcional: Aviso al usuario
+            return;
+        }
+        // --- FIN DEL AJUSTE ---
 
         if (diff >= 0) {
           const hours = Math.floor(diff / (1000 * 60 * 60));
@@ -75,14 +83,14 @@ export default function RootLayout({ children }) {
 
           setTimeActive(`${h}:${m}:${s}`);
         } else {
-            setTimeActive("00:00:00"); // Protección contra relojes desajustados
+            setTimeActive("00:00:00");
         }
       }, 1000); 
     } else {
-        setTimeActive("00:00:00"); // Si no es online o no hay usuario, reset
+        setTimeActive("00:00:00");
     }
     return () => clearInterval(interval);
-  }, [usuario]); // Se recalcula cuando 'usuario' se actualiza por el sincronizador
+  }, [usuario]); 
 
   const handleLogout = async () => {
     if (usuario && usuario.id) {
@@ -98,7 +106,7 @@ export default function RootLayout({ children }) {
     }
     localStorage.removeItem('usuario_asamblea');
     setUsuario(null);
-    setTimeActive("00:00:00"); // Reset visual inmediato
+    setTimeActive("00:00:00"); 
     router.push('/login');
   };
 
