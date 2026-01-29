@@ -45,7 +45,7 @@ export default function RootLayout({ children }) {
     };
 
     fetchFreshData();
-    const syncer = setInterval(fetchFreshData, 2000);
+    const syncer = setInterval(fetchFreshData, 10000);
 
     return () => clearInterval(syncer);
   }, [usuario?.id, usuario?.ultimo_login, usuario?.estado]); 

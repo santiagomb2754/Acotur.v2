@@ -39,7 +39,7 @@ export default function UsuariosPage() {
     // la NUEVA hora de inicio y no siga contando con la vieja.
     const dataPoller = setInterval(() => {
         fetchUsuarios();
-    }, 2000);
+    }, 5000);
 
     return () => {
         clearInterval(timerTick);
