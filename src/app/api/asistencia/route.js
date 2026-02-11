@@ -20,17 +20,15 @@ export async function POST(request) {
     const modoAsistencia = formData.get('modo_asistencia');
     const restricciones = formData.get('restricciones');
 
-    // --- VALIDACIÓN DE SEGURIDAD 1: DATOS OBLIGATORIOS ---
-    // Esto evita que se creen filas con NULLs si el formulario llega vacío
-    if (!userId || !nombreEmpresa || !nit || !email || !modoAsistencia) {
-        return NextResponse.json({ error: 'Datos incompletos. No se puede guardar el registro.' }, { status: 400 });
+    // --- VALIDACIÓN DE SEGURIDAD 1: DATOS OBLIGATORIOS COMPLETOS ---
+    // Se agregan: celular y nombreRepresentante que faltaban
+    if (!userId || !nombreEmpresa || !nombreRepresentante || !nit || !email || !celular || !modoAsistencia) {
+        return NextResponse.json({ error: 'Faltan datos obligatorios. Por favor diligencia todo el formulario.' }, { status: 400 });
     }
 
     // --- VALIDACIÓN DE SEGURIDAD 2: NO DUPLICADOS ---
-    // Verificar si el usuario YA tiene un registro de asistencia para evitar repeticiones
     const [existe] = await pool.query('SELECT id FROM asistencia WHERE usuario_id = ?', [userId]);
     if (existe.length > 0) {
-        // Si ya existe, actualizamos el estado del usuario por seguridad y retornamos éxito sin insertar de nuevo
         await pool.query('UPDATE usuarios SET registro_completado = 1 WHERE id = ?', [userId]);
         return NextResponse.json({ success: true, message: 'El registro ya existía', modo: modoAsistencia });
     }
@@ -39,25 +37,33 @@ export async function POST(request) {
     const files = formData.getAll('poderes');
     const savedFilePaths = [];
 
-    if (files && files.length > 0) {
-      // Crear carpeta si no existe
-      const uploadDir = path.join(process.cwd(), 'public/uploads/poderes');
-      await mkdir(uploadDir, { recursive: true });
+    // CORRECCIÓN RUTA: Usamos 'public/uploads' directamente para evitar error 404
+    // ya que sabemos que esa carpeta sí tiene permisos de lectura en tu servidor.
+    const uploadDir = path.join(process.cwd(), 'public', 'uploads');
+    
+    // Aseguramos que exista (aunque ya debería existir por el otro módulo)
+    await mkdir(uploadDir, { recursive: true });
 
+    if (files && files.length > 0) {
       for (const file of files) {
-        if (file instanceof File && file.size > 0) { // Validamos que sea un archivo real
+        if (file instanceof File && file.size > 0) { 
             const bytes = await file.arrayBuffer();
             const buffer = Buffer.from(bytes);
-            // Nombre único: timestamp_nombreoriginal (saneando espacios)
-            const fileName = `${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
+            
+            // Limpieza de nombre y PREFIJO para identificar que es un poder
+            const safeName = file.name.replace(/\s+/g, '_');
+            const fileName = `PODER_${Date.now()}_${safeName}`;
+            
             const filePath = path.join(uploadDir, fileName);
             await writeFile(filePath, buffer);
-            savedFilePaths.push(`/uploads/poderes/${fileName}`);
+            
+            // Guardamos la ruta accesible web
+            savedFilePaths.push(`/uploads/${fileName}`);
         }
       }
     }
 
-    // 3. Guardar en Base de Datos (Tabla asistencia)
+    // 3. Guardar en Base de Datos
     await pool.query(
       `INSERT INTO asistencia 
       (usuario_id, nombre_empresa, nombre_representante, nit, email, celular, 
@@ -85,7 +91,7 @@ export async function POST(request) {
   }
 }
 
-// GET: Obtener datos de asistencia de un usuario específico (Para el Admin)
+// GET: Obtener datos
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');

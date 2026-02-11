@@ -12,13 +12,8 @@ export default function RootLayout({ children }) {
   const [timeActive, setTimeActive] = useState("00:00:00");
   const [formSubmitting, setFormSubmitting] = useState(false);
   
-  // Estado para visualización del selector de modo
   const [selectedMode, setSelectedMode] = useState(null);
-
-  // --- NUEVO: Estado para mostrar los archivos seleccionados visualmente ---
   const [selectedFiles, setSelectedFiles] = useState([]);
-
-  // Estados para el formulario de asistencia
   const formRef = useRef(null);
 
   useEffect(() => {
@@ -31,57 +26,48 @@ export default function RootLayout({ children }) {
     }
   }, [pathname, router]);
 
-  // Sincronizador
+  // Sincronizador de datos
   useEffect(() => {
     if (!usuario || !usuario.id) return;
-
     const fetchFreshData = async () => {
       try {
         const res = await fetch('/api/usuarios'); 
         if (res.ok) {
             const users = await res.json();
             const me = users.find(u => u.id === usuario.id);
-            
             if (me) {
                const changed = 
                   me.ultimo_login !== usuario.ultimo_login || 
                   me.estado !== usuario.estado || 
                   me.registro_completado !== usuario.registro_completado;
-
                if (changed) {
                   setUsuario(prev => ({ ...prev, ...me }));
                   localStorage.setItem('usuario_asamblea', JSON.stringify({ ...usuario, ...me }));
                }
             }
         }
-      } catch (error) {
-        console.error("Error sync", error);
-      }
+      } catch (error) { console.error("Error sync", error); }
     };
-
     fetchFreshData();
     const syncer = setInterval(fetchFreshData, 5000); 
     return () => clearInterval(syncer);
   }, [usuario]); 
 
-  // Cronómetro y Logout
+  // Cronómetro
   useEffect(() => {
     let interval;
     const MAX_SESSION_MS = 8 * 60 * 60 * 1000; 
-
     if (usuario && usuario.ultimo_login && usuario.estado === 'Online') {
       interval = setInterval(() => {
         const start = new Date(usuario.ultimo_login).getTime();
         const now = new Date().getTime();
         const diff = now - start;
-
         if (diff > MAX_SESSION_MS) {
             clearInterval(interval);
             handleLogout();
             alert("Tu sesión ha expirado por inactividad.");
             return;
         }
-
         if (diff >= 0) {
           const hours = Math.floor(diff / (1000 * 60 * 60));
           const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
@@ -90,13 +76,9 @@ export default function RootLayout({ children }) {
           const m = minutes < 10 ? "0" + minutes : minutes;
           const s = seconds < 10 ? "0" + seconds : seconds;
           setTimeActive(`${h}:${m}:${s}`);
-        } else {
-            setTimeActive("00:00:00");
-        }
+        } else { setTimeActive("00:00:00"); }
       }, 1000); 
-    } else {
-        setTimeActive("00:00:00");
-    }
+    } else { setTimeActive("00:00:00"); }
     return () => clearInterval(interval);
   }, [usuario]); 
 
@@ -116,7 +98,6 @@ export default function RootLayout({ children }) {
     router.push('/login');
   };
 
-  // --- NUEVO: Manejador para actualizar la vista de archivos ---
   const handleFileChange = (e) => {
       if (e.target.files) {
           setSelectedFiles(Array.from(e.target.files));
@@ -125,9 +106,15 @@ export default function RootLayout({ children }) {
 
   const handleAttendanceSubmit = async (e) => {
       e.preventDefault();
-      setFormSubmitting(true);
       
+      // Validación extra frontend por si acaso
       const formData = new FormData(formRef.current);
+      if(!formData.get('nombre_empresa') || !formData.get('nit') || !formData.get('celular')){
+          alert("Por favor completa todos los campos obligatorios.");
+          return;
+      }
+
+      setFormSubmitting(true);
       formData.append('userId', usuario.id);
       const modo = formData.get('modo_asistencia');
 
@@ -171,7 +158,6 @@ export default function RootLayout({ children }) {
           <body className="bg-gradient-to-br from-[#2c3010] to-[#4f532a] min-h-screen flex items-center justify-center p-4 md:p-8 font-sans">
               <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
                   
-                  {/* HEADER CORPORATIVO */}
                   <div className="bg-[#3a3d1e] p-8 text-center relative overflow-hidden">
                       <div className="absolute top-0 left-0 w-full h-full opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
                       <h1 className="text-3xl font-bold text-white tracking-wide relative z-10 uppercase">Registro de Asistencia</h1>
@@ -198,7 +184,6 @@ export default function RootLayout({ children }) {
 
                       <form ref={formRef} onSubmit={handleAttendanceSubmit} className="space-y-8">
                           
-                          {/* SECCIÓN 1 */}
                           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
                               <h4 className="text-sm font-bold text-[#4f532a] uppercase tracking-wider mb-4 border-b pb-2 flex items-center gap-2">
                                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
@@ -206,29 +191,28 @@ export default function RootLayout({ children }) {
                               </h4>
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                   <div className="relative group">
-                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Empresa</label>
+                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Empresa *</label>
                                       <input type="text" name="nombre_empresa" defaultValue={usuario.nombre_empresa} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-[#f9fafb] focus:bg-white focus:ring-2 focus:ring-[#4f532a] outline-none font-semibold text-gray-700" required />
                                   </div>
                                   <div className="relative group">
-                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Representante Legal</label>
+                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Representante Legal *</label>
                                       <input type="text" name="nombre_representante" defaultValue={usuario.nombre} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-[#f9fafb] focus:bg-white focus:ring-2 focus:ring-[#4f532a] outline-none font-semibold text-gray-700" required />
                                   </div>
                                   <div>
-                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">NIT</label>
+                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">NIT *</label>
                                       <input type="text" name="nit" defaultValue={usuario.nit} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-[#f9fafb] focus:bg-white focus:ring-2 focus:ring-[#4f532a] outline-none font-semibold text-gray-700" required />
                                   </div>
                                   <div>
-                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Email</label>
+                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Email *</label>
                                       <input type="email" name="email" defaultValue={usuario.email} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-[#f9fafb] focus:bg-white focus:ring-2 focus:ring-[#4f532a] outline-none font-semibold text-gray-700" required />
                                   </div>
                                   <div className="md:col-span-2">
-                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Celular de Contacto</label>
+                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Celular de Contacto *</label>
                                       <input type="tel" name="celular" placeholder="Ej: 300 123 4567" className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#4f532a] outline-none" required />
                                   </div>
                               </div>
                           </div>
 
-                          {/* SECCIÓN 2 */}
                           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 relative overflow-hidden">
                              <div className="absolute top-0 left-0 w-1 h-full bg-[#4f532a]"></div>
                              <h4 className="text-sm font-bold text-[#4f532a] uppercase tracking-wider mb-4 border-b pb-2 flex items-center gap-2">
@@ -241,7 +225,6 @@ export default function RootLayout({ children }) {
                              </div>
                           </div>
 
-                          {/* SECCIÓN 3 */}
                           <div>
                               <label className="block text-sm font-bold text-slate-700 uppercase mb-3 text-center tracking-wider">¿Cómo asistirás a la asamblea?</label>
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -261,7 +244,6 @@ export default function RootLayout({ children }) {
                               </div>
                           </div>
 
-                          {/* SECCIÓN 4: ADJUNTOS VISUALES */}
                           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                               <div className="mb-6">
                                   <label className="block text-xs font-bold text-gray-500 uppercase mb-2 ml-1">
@@ -273,12 +255,11 @@ export default function RootLayout({ children }) {
                                               <svg className="w-8 h-8 mb-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
                                               <p className="text-xs text-gray-500"><span className="font-semibold">Clic para subir archivos</span> (PDF)</p>
                                           </div>
-                                          {/* INPUT CON EVENTO DE CAMBIO */}
                                           <input type="file" name="poderes" accept="application/pdf" multiple className="hidden" onChange={handleFileChange} />
                                       </label>
                                   </div>
                                   
-                                  {/* --- AQUÍ ESTÁ EL FEEDBACK VISUAL DE LOS ARCHIVOS --- */}
+                                  {/* FEEDBACK VISUAL ARCHIVOS SELECCIONADOS */}
                                   {selectedFiles.length > 0 && (
                                       <div className="mt-3 grid grid-cols-1 gap-2 animate-fade-in">
                                           <p className="text-xs font-bold text-[#4f532a] mb-1">Archivos seleccionados ({selectedFiles.length}):</p>
