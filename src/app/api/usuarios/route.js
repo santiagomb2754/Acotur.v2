@@ -73,7 +73,7 @@ export async function PUT(request) {
 
     const representanteFinal = id_representante ? id_representante : null;
 
-    // 1. Actualizar datos de la tabla USUARIOS
+    // 1. Actualizar datos básicos en la tabla USUARIOS
     let query = 'UPDATE usuarios SET nombre = ?, nombre_empresa = ?, nit = ?, email = ?, coeficiente = ?, rol = ?, id_representante = ?, es_habilitado = ?';
     const params = [nombre || '', nombre_empresa || '', nit, email, coeficiente, rol, representanteFinal, es_habilitado];
 
@@ -87,33 +87,40 @@ export async function PUT(request) {
 
     await pool.query(query, params);
 
-    // 2. Actualizar Modo de Asistencia (CORREGIDO)
-    // Solo intentamos actualizar si el valor es válido ('Virtual' o 'Presencial').
-    // Si es "Sin Definir", lo ignoramos para evitar errores de ENUM en la BD.
-    if (modo_asistencia === 'Virtual' || modo_asistencia === 'Presencial') {
+    // 2. GESTIÓN DEL MODO DE ASISTENCIA (Lógica Ajustada)
+    
+    // CASO A: Se seleccionó "Sin Definir" -> REINICIAR AL USUARIO
+    if (modo_asistencia === 'Sin Definir') {
+        // Borramos su registro de asistencia (si existe)
+        await pool.query('DELETE FROM asistencia WHERE usuario_id = ?', [id]);
+        // Marcamos como NO completado para que le salga el formulario de nuevo
+        await pool.query('UPDATE usuarios SET registro_completado = 0 WHERE id = ?', [id]);
+    }
+    
+    // CASO B: Se seleccionó un modo específico -> ACTUALIZAR O CREAR
+    else if (modo_asistencia === 'Virtual' || modo_asistencia === 'Presencial') {
         
-        // Verificamos si existe registro en asistencia para este usuario
         const [existe] = await pool.query('SELECT id FROM asistencia WHERE usuario_id = ?', [id]);
         
         if (existe.length > 0) {
-            // Si existe, actualizamos
+            // Si ya existe, actualizamos el modo
             await pool.query('UPDATE asistencia SET modo_asistencia = ? WHERE usuario_id = ?', [modo_asistencia, id]);
         } else {
             // Si NO existe (el usuario nunca llenó el form), lo creamos manual como Admin
-            // Insertamos datos mínimos requeridos para evitar error de campos NOT NULL
+            // Insertamos datos mínimos requeridos para evitar error de campos NOT NULL en la DB
             await pool.query(
                 `INSERT INTO asistencia (usuario_id, modo_asistencia, nombre_empresa, nit, email) 
                  VALUES (?, ?, ?, ?, ?)`, 
                 [id, modo_asistencia, nombre_empresa || '', nit || '', email]
             );
-            // Marcamos como completado para que no le salga el formulario al usuario
-            await pool.query('UPDATE usuarios SET registro_completado = 1 WHERE id = ?', [id]);
         }
+        // Marcamos como completado para que entre directo
+        await pool.query('UPDATE usuarios SET registro_completado = 1 WHERE id = ?', [id]);
     }
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Error PUT Usuario:", error); // Log para debug en servidor
+    console.error("Error PUT Usuario:", error); 
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
