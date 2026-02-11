@@ -5,12 +5,14 @@ import * as XLSX from 'xlsx';
 export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState([]);
   const [showModal, setShowModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [selectedProfile, setSelectedProfile] = useState(null); 
+  
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const fileInputRef = useRef(null);
 
-  // Estado para forzar actualización del cronómetro CADA SEGUNDO en la UI
   const [tick, setTick] = useState(0);
 
   const [formData, setFormData] = useState({
@@ -21,26 +23,15 @@ export default function UsuariosPage() {
     password: '',
     coeficiente: '1.00',
     rol: 'User',
-    id_representante: ''
+    id_representante: '',
+    es_habilitado: 1, 
+    modo_asistencia: '' 
   });
 
   useEffect(() => {
-    // 1. Carga inicial
     fetchUsuarios();
-
-    // 2. Actualizamos el "tick" cada segundo para mover el reloj visualmente
-    const timerTick = setInterval(() => {
-      setTick(t => t + 1);
-    }, 1000);
-
-    // 3. CLAVE PARA SINCRONIZACIÓN: 
-    // Recargamos los datos de la base de datos cada 2 segundos.
-    // Esto asegura que si un usuario hace logout/login, el Admin obtenga 
-    // la NUEVA hora de inicio y no siga contando con la vieja.
-    const dataPoller = setInterval(() => {
-        fetchUsuarios();
-    }, 5000);
-
+    const timerTick = setInterval(() => setTick(t => t + 1), 1000);
+    const dataPoller = setInterval(fetchUsuarios, 5000);
     return () => {
         clearInterval(timerTick);
         clearInterval(dataPoller);
@@ -52,42 +43,35 @@ export default function UsuariosPage() {
       .then(res => res.json())
       .then(data => setUsuarios(data));
   };
- 
-  // --- CALCULAR TIEMPO DE SESIÓN (FORMATO CRONÓMETRO HH:MM:SS) ---
+  
   const getSessionDuration = (fechaLogin, estado) => {
-    // Si no es Online o no hay fecha, no hay cronómetro
     if (estado !== 'Online' || !fechaLogin) return null;
-    
     const start = new Date(fechaLogin).getTime();
     const now = new Date().getTime();
     const diff = now - start;
-
-    // Si la diferencia es negativa (reloj del cliente desajustado), mostramos 00
     if (diff < 0) return "00:00:00";
-
     const hours = Math.floor(diff / (1000 * 60 * 60));
     const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
     const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
     const h = hours < 10 ? "0" + hours : hours;
     const m = minutes < 10 ? "0" + minutes : minutes;
     const s = seconds < 10 ? "0" + seconds : seconds;
-
     return `${h}:${m}:${s}`;
   };
 
-  // --- CALCULAR USUARIOS ONLINE (EXCLUYENDO ADMINS) ---
   const onlineCount = usuarios.filter(u => u.estado === 'Online' && u.rol !== 'Admin').length;
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const value = e.target.type === 'checkbox' ? (e.target.checked ? 1 : 0) : e.target.value;
+    setFormData({ ...formData, [e.target.name]: value });
   };
 
   const handleOpenCreate = () => {
     setEditingId(null);
     setFormData({ 
       nombre: '', nombre_empresa: '', nit: '', email: '', 
-      password: '', coeficiente: '1.00', rol: 'User', id_representante: '' 
+      password: '', coeficiente: '1.00', rol: 'User', id_representante: '',
+      es_habilitado: 1, modo_asistencia: 'Virtual' 
     });
     setShowModal(true);
   };
@@ -102,14 +86,32 @@ export default function UsuariosPage() {
       password: '',
       coeficiente: parseFloat(user.coeficiente).toFixed(2), 
       rol: user.rol,
-      id_representante: user.id_representante || ''
+      id_representante: user.id_representante || '',
+      es_habilitado: user.es_habilitado !== undefined ? user.es_habilitado : 1,
+      modo_asistencia: user.modo_asistencia || 'Sin Definir'
     });
     setShowModal(true);
   };
 
+  const handleViewProfile = async (user) => {
+      try {
+          const res = await fetch(`/api/asistencia?userId=${user.id}`);
+          if (res.ok) {
+              const data = await res.json();
+              setSelectedProfile({ ...data, userBasic: user });
+              setShowProfileModal(true);
+          } else {
+              setSelectedProfile({ userBasic: user, modo_asistencia: user.modo_asistencia || 'No Registrado' });
+              setShowProfileModal(true);
+          }
+      } catch (error) {
+          console.error(error);
+          alert("Error al cargar perfil");
+      }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
     if (!formData.nombre.trim() && !formData.nombre_empresa.trim()) {
         alert("Debes ingresar al menos un Nombre o un Nombre de Empresa.");
         return;
@@ -125,7 +127,7 @@ export default function UsuariosPage() {
       });
       if (res.ok) {
         setShowModal(false);
-        fetchUsuarios(); // Refrescar lista inmediata
+        fetchUsuarios(); 
         setEditingId(null);
       } else {
         alert('Error al guardar');
@@ -145,14 +147,13 @@ export default function UsuariosPage() {
         body: JSON.stringify({ id })
       });
       if (res.ok) fetchUsuarios();
-    } catch (error) {
-      console.error(error);
-    }
+    } catch (error) { console.error(error); }
   };
 
   const getPoderesRecibidos = (userId) => {
     return usuarios.filter(u => u.id_representante === userId);
   };
+  
   const calculateTotalCoeficiente = (user) => {
     const representados = getPoderesRecibidos(user.id);
     const sumaPoderes = representados.reduce((acc, curr) => acc + parseFloat(curr.coeficiente || 0), 0);
@@ -161,35 +162,34 @@ export default function UsuariosPage() {
 
   const handleExport = () => {
     const dataToExport = usuarios.map(u => {
-      const representante = usuarios.find(r => r.id === u.id_representante);
-      return {
-        Nombre_Representante: u.nombre,
-        Nombre_Empresa: u.nombre_empresa || '',
-        NIT: u.nit || '',
-        Email: u.email,
-        Password: '', 
-        Coeficiente: u.coeficiente,
-        Rol: u.rol,
-        Email_Representante: representante ? representante.email : '' 
-      };
+        const representante = usuarios.find(r => r.id === u.id_representante);
+        return {
+            Nombre_Representante: u.nombre,
+            Nombre_Empresa: u.nombre_empresa || '',
+            NIT: u.nit || '',
+            Email: u.email,
+            Password: '', // RESTAURADO: Campo requerido para importación masiva
+            Coeficiente: u.coeficiente,
+            Rol: u.rol,
+            Email_Representante: representante ? representante.email : '', // RESTAURADO: Útil para importación relacional
+            // Campos adicionales informativos
+            Estado_Voto: u.es_habilitado ? 'Activo' : 'Inactivo',
+            Modo: u.modo_asistencia || 'Pendiente'
+        };
     });
-
     const ws = XLSX.utils.json_to_sheet(dataToExport);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Usuarios");
     XLSX.writeFile(wb, "BaseDatos_Usuarios_Asamblea.xlsx");
   };
 
-  const handleImportClick = () => {
-    fileInputRef.current.click();
-  };
-
+  const handleImportClick = () => { fileInputRef.current.click(); };
+  
   const handleFileChange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
     setImporting(true);
-
     const reader = new FileReader();
     reader.onload = async (evt) => {
       try {
@@ -215,7 +215,7 @@ export default function UsuariosPage() {
         const result = await res.json();
 
         if (res.ok) {
-            alert(`Importación exitosa.\nRegistrados: ${result.created}\nOmitidos/Errores: ${result.errors}`);
+            alert(`Importación exitosa.\nRegistrados: ${result.created || 'OK'}`);
             fetchUsuarios();
         } else {
             alert(`Error en la importación: ${result.error || 'Desconocido'}`);
@@ -223,7 +223,7 @@ export default function UsuariosPage() {
 
       } catch (error) {
         console.error("Error leyendo el archivo", error);
-        alert("Error procesando el archivo Excel. Asegúrate de usar el formato correcto.");
+        alert("Error procesando el archivo Excel.");
       }
       setImporting(false);
       e.target.value = ''; 
@@ -231,40 +231,29 @@ export default function UsuariosPage() {
     reader.readAsBinaryString(file);
   };
 
-
   return (
     <div className="max-w-7xl mx-auto p-4">
       
-      <input 
-        type="file" 
-        ref={fileInputRef} 
-        onChange={handleFileChange} 
-        accept=".xlsx, .xls, .csv" 
-        style={{ display: 'none' }} 
-      />
+      <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".xlsx, .xls, .csv" style={{ display: 'none' }} />
 
       <div className="flex justify-between items-center mb-6">
-        
-        {/* --- Agrupamos Título + Indicador --- */}
         <div className="flex items-center gap-4">
             <h1 className="text-2xl font-bold text-gray-800">Gestión de Usuarios y Control</h1>
-            
             <div className="flex items-center gap-2 bg-white px-3 py-1 rounded-full border border-gray-200 shadow-sm">
                 <span className="relative flex h-2.5 w-2.5">
                   <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${onlineCount > 0 ? 'bg-green-400' : 'bg-gray-300'}`}></span>
                   <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${onlineCount > 0 ? 'bg-green-500' : 'bg-gray-400'}`}></span>
                 </span>
                 <span className="text-xs font-semibold text-gray-600">
-                   {onlineCount} {onlineCount === 1 ? 'conectado' : 'conectados'}
+                    {onlineCount} {onlineCount === 1 ? 'conectado' : 'conectados'}
                 </span>
             </div>
         </div>
         
         <div className="flex gap-2">
             <button 
-                onClick={handleExport}
+                onClick={handleExport} 
                 className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 shadow-md transition-all"
-                title="Descargar plantilla con usuarios actuales"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -273,11 +262,11 @@ export default function UsuariosPage() {
             </button>
 
             <button 
-                onClick={handleImportClick}
+                onClick={handleImportClick} 
                 disabled={importing}
                 className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 shadow-md transition-all disabled:opacity-50"
             >
-                {importing ? (
+                 {importing ? (
                     <span>Cargando...</span>
                 ) : (
                     <>
@@ -290,11 +279,11 @@ export default function UsuariosPage() {
             </button>
 
             <button 
-                onClick={handleOpenCreate}
+                onClick={handleOpenCreate} 
                 className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 shadow-md transition-all ml-2"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
+                   <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
                 </svg>
                 Crear Usuario
             </button>
@@ -311,73 +300,78 @@ export default function UsuariosPage() {
               <th className="p-4">Poder Total</th>
               <th className="p-4">Rol</th>
               <th className="p-4 text-center">Estado</th>
-              <th className="p-4 text-center">Tiempo Activo</th>
+              <th className="p-4 text-center">Perfil Usuario</th>
               <th className="p-4 text-right">Acciones</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 text-sm">
             {usuarios.map(u => {
-              const representados = getPoderesRecibidos(u.id);
-              const tienePoderes = representados.length > 0;
-              const daPoderA = usuarios.find(rep => rep.id === u.id_representante);
-              
-              // Se actualiza cada segundo gracias al estado 'tick' y los datos frescos
               const sessionTime = getSessionDuration(u.ultimo_login, u.estado);
-              
               const nombrePrincipal = u.nombre || u.nombre_empresa || 'Sin Nombre';
               const subtitulo = u.nombre && u.nombre_empresa ? u.nombre_empresa : null;
+              
+              const rowClass = u.es_habilitado === 0 ? "bg-red-50 hover:bg-red-100" : "hover:bg-gray-50";
+              
+              // Ver si cedió poder
+              const daPoderA = usuarios.find(rep => rep.id === u.id_representante);
+
+              // RESTAURADO: Lógica para saber de quién recibe poderes
+              const representados = getPoderesRecibidos(u.id);
+              const tienePoderes = representados.length > 0;
 
               return (
-                <tr key={u.id} className="hover:bg-gray-50 transition">
+                <tr key={u.id} className={`${rowClass} transition`}>
                   <td className="p-4">
                     <div className="font-bold text-gray-900">{nombrePrincipal}</div>
-                    {subtitulo && (
-                        <div className="text-xs text-gray-500 font-medium">{subtitulo}</div>
-                    )}
+                    {subtitulo && <div className="text-xs text-gray-500 font-medium">{subtitulo}</div>}
                     {daPoderA && (
-                      <div className="text-xs text-orange-600 font-semibold mt-1">
+                      <div className="text-[10px] text-orange-600 font-semibold mt-1">
                         ↳ Poder cedido a: {daPoderA.nombre || daPoderA.nombre_empresa}
                       </div>
                     )}
+                    {u.modo_asistencia && (
+                        <div className="mt-1">
+                            <span className={`text-[10px] px-2 py-0.5 rounded-full border ${u.modo_asistencia === 'Presencial' ? 'bg-orange-100 text-orange-700 border-orange-200' : 'bg-purple-100 text-purple-700 border-purple-200'}`}>
+                                {u.modo_asistencia}
+                            </span>
+                        </div>
+                    )}
                   </td>
                   
-                  <td className="p-4 text-gray-600 font-mono text-xs">
-                    {u.nit || '-'}
-                  </td>
+                  <td className="p-4 text-gray-600 font-mono text-xs">{u.nit || '-'}</td>
                   <td className="p-4 text-gray-600">{u.email}</td>
                   
                   <td className="p-4 bg-blue-50/50 border-l border-blue-100">
-                    <div className="font-bold text-blue-700 font-mono text-base">
-                      {calculateTotalCoeficiente(u)}
-                    </div>
+                    <div className="font-bold text-blue-700 font-mono text-base">{calculateTotalCoeficiente(u)}</div>
+                    {/* RESTAURADO: Visualización de 'Recibe de...' */}
                     {tienePoderes && (
-                      <div className="text-xs text-gray-500 mt-1">
-                        Recibe de: {representados.map(r => (r.nombre || r.nombre_empresa).split(' ')[0]).join(', ')}
+                      <div className="text-[10px] text-gray-500 mt-1 leading-tight">
+                        Recibe de: <br/>
+                        <span className="font-semibold text-gray-700">
+                             {representados.map(r => (r.nombre || r.nombre_empresa).split(' ')[0]).join(', ')}
+                        </span>
                       </div>
                     )}
                   </td>
 
                   <td className="p-4">
-                    <span className={`px-2 py-1 rounded-md text-xs font-bold ${u.rol === 'Admin' ? 'bg-purple-100 text-purple-700 border border-purple-200' : 'bg-blue-50 text-blue-600 border border-blue-100'}`}>
-                      {u.rol}
-                    </span>
+                    <span className={`px-2 py-1 rounded-md text-xs font-bold ${u.rol === 'Admin' ? 'bg-purple-100 text-purple-700' : 'bg-blue-50 text-blue-600'}`}>{u.rol}</span>
                   </td>
                   
                   <td className="p-4 text-center">
                     <span className={`px-3 py-1 rounded-full text-xs font-bold text-white shadow-sm ${u.estado === 'Online' ? 'bg-green-500' : 'bg-gray-400'}`}>
                       {u.estado || 'Offline'}
                     </span>
+                    {u.estado === 'Online' && sessionTime && (
+                        <div className="text-[10px] text-gray-500 mt-1 font-mono">{sessionTime}</div>
+                    )}
                   </td>
 
                   <td className="p-4 text-center">
-                    {u.estado === 'Online' && sessionTime ? (
-                      <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 border border-green-200" title="Horas:Minutos:Segundos">
-                        <span className="animate-pulse mr-1">●</span> 
-                        <span className="font-mono">{sessionTime}</span>
-                      </div>
-                    ) : (
-                      <span className="text-gray-400 text-xs">-</span>
-                    )}
+                      <button onClick={() => handleViewProfile(u)} className="text-blue-600 font-bold hover:underline flex items-center justify-center gap-1 mx-auto text-sm">
+                          <span>Ir</span>
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                      </button>
                   </td>
 
                   <td className="p-4 text-right flex justify-end gap-2">
@@ -399,43 +393,30 @@ export default function UsuariosPage() {
         </table>
       </div>
 
+      {/* MODAL EDITAR / CREAR */}
       {showModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 backdrop-blur-sm">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
             <h2 className="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
               {editingId ? 'Editar Usuario' : 'Nuevo Usuario'}
             </h2>
             
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre Representante</label>
-                <input type="text" name="nombre" value={formData.nombre} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" placeholder="Opcional si hay Empresa" />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre Empresa</label>
-                <input type="text" name="nombre_empresa" value={formData.nombre_empresa} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" placeholder="Opcional si hay Nombre" />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">NIT</label>
-                <input type="text" name="nit" value={formData.nit} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                <input type="email" name="email" required value={formData.email} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
-              </div>
-
+              {/* Inputs existentes */}
+              <div><label className="text-sm font-medium text-gray-700">Nombre Rep.</label><input type="text" name="nombre" placeholder="Opcional si hay Empresa" value={formData.nombre} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div><label className="text-sm font-medium text-gray-700">Empresa</label><input type="text" name="nombre_empresa" value={formData.nombre_empresa} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div><label className="text-sm font-medium text-gray-700">NIT</label><input type="text" name="nit" value={formData.nit} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div><label className="text-sm font-medium text-gray-700">Email</label><input type="email" name="email" value={formData.email} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Contraseña {editingId && <span className="text-xs font-normal">(Opcional)</span>}</label>
-                  <input type="text" name="password" required={!editingId} value={formData.password} onChange={handleChange} placeholder={editingId ? "Mantener igual" : ""} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Coeficiente</label>
-                  <input type="number" step="0.01" name="coeficiente" required value={formData.coeficiente} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
-                </div>
+                 <div>
+                    <label className="text-sm font-medium text-gray-700">Contraseña</label>
+                    <input type="text" name="password" placeholder={editingId ? "Mantener igual" : ""} value={formData.password} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
+                 </div>
+                 <div>
+                    <label className="text-sm font-medium text-gray-700">Coeficiente</label>
+                    <input type="number" step="0.01" name="coeficiente" value={formData.coeficiente} onChange={handleChange} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" />
+                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -466,6 +447,29 @@ export default function UsuariosPage() {
                   </select>
                 </div>
               </div>
+              
+              <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 mt-2">
+                  <h3 className="text-xs font-bold text-gray-500 uppercase mb-2">Control de Asamblea</h3>
+                  
+                  <div className="flex items-center justify-between mb-3">
+                      <label className="text-sm font-bold text-gray-700">¿Usuario Habilitado para Votar?</label>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" name="es_habilitado" checked={parseInt(formData.es_habilitado) === 1} onChange={handleChange} className="sr-only peer" />
+                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
+                        <span className="ml-2 text-xs font-medium text-gray-900">{parseInt(formData.es_habilitado) === 1 ? 'Activo' : 'Inactivo'}</span>
+                      </label>
+                  </div>
+
+                  <div>
+                      <label className="text-xs font-bold text-gray-500 uppercase mb-1 block">Modo de Asistencia</label>
+                      <select name="modo_asistencia" value={formData.modo_asistencia} onChange={handleChange} className="w-full border rounded px-3 py-2 text-sm bg-white">
+                          <option value="Sin Definir">-- Sin Definir --</option>
+                          <option value="Virtual">Virtual (Con Video)</option>
+                          <option value="Presencial">Presencial (Sin Video)</option>
+                      </select>
+                      <p className="text-[10px] text-gray-500 mt-1">Cambiar esto afecta lo que el usuario ve en pantalla.</p>
+                  </div>
+              </div>
 
               <div className="pt-4 flex gap-3">
                 <button type="button" onClick={() => setShowModal(false)} className="flex-1 bg-gray-100 text-gray-700 py-2 rounded-lg hover:bg-gray-200">Cancelar</button>
@@ -477,6 +481,72 @@ export default function UsuariosPage() {
           </div>
         </div>
       )}
+
+      {/* MODAL PERFIL USUARIO */}
+      {showProfileModal && selectedProfile && (
+           <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 backdrop-blur-sm">
+               <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
+                   <div className="flex justify-between items-start mb-6 border-b pb-4">
+                       <div>
+                           <h2 className="text-2xl font-bold text-gray-900">Perfil de Asistencia</h2>
+                           <p className="text-gray-500 text-sm">Datos registrados en el formulario de ingreso</p>
+                       </div>
+                       <button onClick={() => setShowProfileModal(false)} className="text-gray-400 hover:text-gray-600 font-bold text-xl">✕</button>
+                   </div>
+
+                   <div className="grid grid-cols-2 gap-y-4 gap-x-8 mb-6">
+                       <div><p className="text-xs font-bold text-gray-400 uppercase">Empresa</p><p className="font-semibold text-gray-800">{selectedProfile.nombre_empresa || '-'}</p></div>
+                       <div><p className="text-xs font-bold text-gray-400 uppercase">Representante Legal</p><p className="font-semibold text-gray-800">{selectedProfile.nombre_representante || '-'}</p></div>
+                       <div><p className="text-xs font-bold text-gray-400 uppercase">NIT</p><p className="font-semibold text-gray-800">{selectedProfile.nit || '-'}</p></div>
+                       <div><p className="text-xs font-bold text-gray-400 uppercase">Email</p><p className="font-semibold text-gray-800">{selectedProfile.email || '-'}</p></div>
+                       <div><p className="text-xs font-bold text-gray-400 uppercase">Celular</p><p className="font-semibold text-gray-800">{selectedProfile.celular || '-'}</p></div>
+                       <div>
+                           <p className="text-xs font-bold text-gray-400 uppercase">Modo Asistencia</p>
+                           <span className={`px-2 py-1 rounded text-xs font-bold ${selectedProfile.modo_asistencia === 'Presencial' ? 'bg-orange-100 text-orange-800' : 'bg-green-100 text-green-800'}`}>
+                               {selectedProfile.modo_asistencia || 'No definido'}
+                           </span>
+                       </div>
+                   </div>
+
+                   {(selectedProfile.nombre_asistente) && (
+                       <div className="bg-gray-50 p-4 rounded-lg mb-6 border border-gray-100">
+                           <h3 className="font-bold text-blue-900 mb-3 text-sm">Persona que asiste</h3>
+                           <div className="grid grid-cols-3 gap-4">
+                               <div><p className="text-xs text-gray-500">Nombre</p><p className="text-sm font-medium">{selectedProfile.nombre_asistente}</p></div>
+                               <div><p className="text-xs text-gray-500">Cédula</p><p className="text-sm font-medium">{selectedProfile.cedula_asistente}</p></div>
+                               <div><p className="text-xs text-gray-500">Celular</p><p className="text-sm font-medium">{selectedProfile.celular_asistente}</p></div>
+                           </div>
+                       </div>
+                   )}
+
+                   <div className="mb-6">
+                       <p className="text-xs font-bold text-gray-400 uppercase mb-1">Restricciones Alimentarias</p>
+                       <p className="text-sm bg-yellow-50 p-3 rounded border border-yellow-100 text-gray-700">
+                           {selectedProfile.restricciones_alimentacion || 'Ninguna reportada'}
+                       </p>
+                   </div>
+
+                   <div>
+                       <h3 className="font-bold text-gray-800 mb-3 border-b pb-1">Documentos Adjuntos (Poderes)</h3>
+                       {selectedProfile.archivos_poder ? (
+                           <div className="space-y-2">
+                               {selectedProfile.archivos_poder.split(',').map((path, idx) => (
+                                   <a key={idx} href={path} target="_blank" className="flex items-center gap-3 p-3 bg-blue-50 hover:bg-blue-100 rounded border border-blue-100 transition">
+                                       <span className="text-2xl">📄</span>
+                                       <div>
+                                           <p className="text-sm font-bold text-blue-900">Documento Adjunto {idx + 1}</p>
+                                           <p className="text-xs text-blue-600 underline">Clic para abrir PDF</p>
+                                       </div>
+                                   </a>
+                               ))}
+                           </div>
+                       ) : (
+                           <p className="text-sm text-gray-400 italic">No se adjuntaron documentos.</p>
+                       )}
+                   </div>
+               </div>
+           </div>
+      )}
     </div>
   );
-} 
+}

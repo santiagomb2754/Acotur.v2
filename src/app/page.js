@@ -12,7 +12,8 @@ export default function SalaVirtual() {
     documents: [],
     activePoll: null, 
     results: { total: 0, opciones: {} },
-    userPower: 0 
+    userPower: 0,
+    userInfo: { es_habilitado: 1, modo_asistencia: 'Virtual' } // Nuevo objeto
   });
 
   // Estados Locales Admin
@@ -22,11 +23,11 @@ export default function SalaVirtual() {
   // Estados para creación de preguntas
   const [pollPregunta, setPollPregunta] = useState('');
   const [pollOpciones, setPollOpciones] = useState('');
-  const [pollType, setPollType] = useState('sino'); // Valores: sino, unica, escala, abierta
+  const [pollType, setPollType] = useState('sino'); 
   const [file, setFile] = useState(null);
 
   // Estados Locales Usuario (Votación)
-  const [textoVoto, setTextoVoto] = useState(''); // Para preguntas abiertas
+  const [textoVoto, setTextoVoto] = useState(''); 
 
   useEffect(() => {
     let currentUserId = null; 
@@ -43,7 +44,6 @@ export default function SalaVirtual() {
       fetch(url)
         .then(res => res.json())
         .then(resData => {
-            // Solo actualizamos si hay cambios reales para evitar parpadeos innecesarios
             setData(prev => {
                 if (JSON.stringify(prev) !== JSON.stringify(resData)) {
                     return resData;
@@ -118,10 +118,8 @@ export default function SalaVirtual() {
     }
   };
 
-  // Lógica de creación de preguntas
   const createPoll = async () => {
     let opciones = [];
-    // Configurar opciones según el tipo
     if (pollType === 'sino') {
         opciones = ['Si', 'No'];
     } else if (pollType === 'abierta') {
@@ -130,12 +128,10 @@ export default function SalaVirtual() {
         const max = parseInt(pollOpciones) || 5; 
         opciones = Array.from({length: max}, (_, i) => (i + 1).toString());
     } else {
-        // Unica personalizada
         opciones = pollOpciones.split(',').map(s => s.trim()).filter(s => s !== '');
     }
 
-    // Validación
-    if (pollType !== 'abierta' && opciones.length < 2) return alert('Mínimo 2 opciones para preguntas de selección.');
+    if (pollType !== 'abierta' && opciones.length < 2) return alert('Mínimo 2 opciones.');
     if (!pollPregunta) return alert('Escribe una pregunta');
 
     await fetch('/api/asamblea', {
@@ -163,7 +159,7 @@ export default function SalaVirtual() {
   };
 
   const votar = async (respuesta) => {
-    if (!respuesta || respuesta.trim() === '') return alert("Por favor ingresa una respuesta válida");
+    if (!respuesta || respuesta.trim() === '') return alert("Respuesta vacía");
 
     const res = await fetch('/api/asamblea', {
       method: 'POST',
@@ -182,8 +178,7 @@ export default function SalaVirtual() {
     }
   };
 
-  // --- LÓGICA DE VIDEO (CORREGIDA) ---
-  // Esta función extrae el ID de youtube de forma segura
+  // --- LÓGICA DE VIDEO (MODIFICADA) ---
   const getYouTubeId = (url) => {
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
     const match = url.match(regExp);
@@ -192,6 +187,19 @@ export default function SalaVirtual() {
 
   const renderVideoContent = () => {
     const url = data.video;
+    const isUser = user && user.rol !== 'Admin' && user.rol !== 'admin';
+    const isPresencial = data.userInfo.modo_asistencia === 'Presencial';
+
+    // CONDICIÓN PRINCIPAL: Si es Usuario y es Presencial, NO MUESTRA VIDEO
+    if (isUser && isPresencial) {
+         return (
+             <div className="absolute inset-0 bg-gray-100 flex flex-col items-center justify-center text-center p-6">
+                 <div className="text-6xl mb-4">📍</div>
+                 <h3 className="text-2xl font-bold text-gray-800 mb-2">Asistencia Presencial</h3>
+                 <p className="text-gray-600 max-w-md">Has registrado tu asistencia como presencial. Por favor presta atención a la pantalla principal del auditorio.</p>
+             </div>
+         );
+    }
 
     if (!url) {
         return (
@@ -203,7 +211,6 @@ export default function SalaVirtual() {
         );
     }
 
-    // Detección mejorada de YouTube
     if (url.includes('youtube.com') || url.includes('youtu.be')) {
         const videoId = getYouTubeId(url);
         if (videoId) {
@@ -246,19 +253,28 @@ export default function SalaVirtual() {
         );
     }
     
-    // Fallback genérico
     return <iframe src={url} className="w-full h-full absolute top-0 left-0" allowFullScreen />;
   };
 
   if (!user) return <div className="p-20 text-center text-gray-500 font-medium">Cargando panel de asamblea...</div>;
   const isAdmin = user.rol === 'Admin' || user.rol === 'admin';
+  const isEnabled = data.userInfo.es_habilitado === 1;
 
-  // --- LÓGICA DE RENDERIZADO DE VOTACIÓN ---
+  // --- LÓGICA DE RENDERIZADO DE VOTACIÓN (MODIFICADA) ---
   const renderPollInputs = () => {
+      // SI NO ESTÁ HABILITADO, NO VE INPUTS
+      if (!isEnabled) {
+          return (
+              <div className="bg-gray-100 p-4 rounded-lg border border-gray-300 text-center">
+                   <p className="text-red-500 font-bold">⛔ Votación Deshabilitada</p>
+                   <p className="text-xs text-gray-500 mt-1">El administrador ha restringido tu participación en esta votación.</p>
+              </div>
+          );
+      }
+
       const poll = data.activePoll;
       const isAbierta = poll.type === 'abierta' || (poll.opciones && poll.opciones[0] === '__TEXTO_LIBRE__');
 
-      // 1. TEXTO LIBRE (ABIERTA)
       if (isAbierta) {
           return (
               <div className="space-y-4">
@@ -282,7 +298,6 @@ export default function SalaVirtual() {
               </div>
           );
       }
-      // 2. SELECCIÓN ÚNICA
       return (
           <div className="grid grid-cols-1 gap-3">
              {poll.opciones.map(op => (
@@ -299,7 +314,6 @@ export default function SalaVirtual() {
       );
   };
 
-  // --- COMPONENTE DE VOTACIÓN ---
   const VotingSection = (
     <div className="bg-white rounded-lg p-6 shadow-sm border-t-4 border-blue-600 mb-6">
         <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2 border-b pb-2">
@@ -308,10 +322,21 @@ export default function SalaVirtual() {
         </h3>
         {data.activePoll ? (
           <div>
-              <p className="font-medium text-blue-900 mb-5 bg-blue-50 p-4 rounded text-center border border-blue-100 shadow-inner text-lg">
-                 {data.activePoll.pregunta}
-              </p>
-              {renderPollInputs()}
+              {/* Si está inhabilitado, NO ve la pregunta real tampoco según requerimiento "ni ver las preguntas" */}
+              {/* OJO: El requerimiento dice "ni ver las preguntas que arrojen en tiempo real". 
+                  Así que si no está habilitado, ocultamos la pregunta también */}
+              {isEnabled ? (
+                  <>
+                    <p className="font-medium text-blue-900 mb-5 bg-blue-50 p-4 rounded text-center border border-blue-100 shadow-inner text-lg">
+                        {data.activePoll.pregunta}
+                    </p>
+                    {renderPollInputs()}
+                  </>
+              ) : (
+                  <div className="text-center py-6 bg-gray-50 text-gray-400 italic">
+                      Votación en curso (Vista restringida por administrador)
+                  </div>
+              )}
           </div>
         ) : (
           <div className="text-center py-10 bg-gray-50 rounded border border-dashed border-gray-300">
@@ -335,32 +360,22 @@ export default function SalaVirtual() {
                     <span className="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full border border-green-200">
                         Coef. Base: {parseFloat(user.coeficiente).toFixed(2)}
                     </span>
-                    {data.userPower > parseFloat(user.coeficiente) && (
-                        <span className="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full border border-blue-200 font-bold animate-pulse">
-                            Total c/Poderes: {data.userPower}
-                        </span>
-                    )}
+                    <span className={`text-xs px-2 py-0.5 rounded-full border font-bold ${data.userInfo.modo_asistencia === 'Presencial' ? 'bg-orange-100 text-orange-800 border-orange-200' : 'bg-purple-100 text-purple-800 border-purple-200'}`}>
+                         {data.userInfo.modo_asistencia}
+                    </span>
                  </div>
              </div>
          )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-           {/* COLUMNA IZQUIERDA (Video y Datos) */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-black rounded-xl aspect-video flex items-center justify-center shadow-xl relative overflow-hidden group border border-gray-800">
-              
-              {/* Aquí llamamos a la función en lugar de renderizar un componente anidado */}
               {renderVideoContent()}
-
           </div>
 
-          {/* TARJETAS INFO */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-gradient-to-br from-blue-800 to-blue-900 text-white rounded-xl p-6 shadow-lg text-center flex flex-col justify-center relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-4 opacity-10">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-32 w-32" viewBox="0 0 20 20" fill="currentColor"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" /></svg>
-              </div>
               <h3 className="text-sm font-medium opacity-80 mb-1 relative z-10 uppercase tracking-wider">Quórum Presente</h3>
               <div className="text-5xl font-bold mb-2 relative z-10 tracking-tight">{data.quorum}%</div>
               <p className="text-xs opacity-60 relative z-10">Calculado sobre base {data.base}</p>
@@ -384,20 +399,12 @@ export default function SalaVirtual() {
                               <span className="truncate font-medium">{doc.nombre}</span>
                             </a>
                             {isAdmin && (
-                              <button 
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  deleteDocument(doc.filename);
-                                }}
-                                className="text-gray-400 hover:text-red-600 p-1.5 rounded-full hover:bg-red-100 transition"
-                              >
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
+                              <button onClick={(e) => { e.preventDefault(); deleteDocument(doc.filename); }} className="text-gray-400 hover:text-red-600 p-1.5 rounded-full hover:bg-red-100 transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                               </button>
                             )}
                           </div>
-                        ))}
+                       ))}
                      </div>
                    )}
                </div>
@@ -406,7 +413,6 @@ export default function SalaVirtual() {
           
            {isAdmin && VotingSection}
 
-           {/* RESULTADOS */}
            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
               <h3 className="font-bold text-gray-700 mb-4 flex items-center justify-between border-b pb-3">
                   <span className="flex items-center gap-2">📊 Resultados en Vivo</span>
@@ -417,12 +423,10 @@ export default function SalaVirtual() {
                     {Object.keys(data.results.opciones).map(op => {
                        const val = data.results.opciones[op];
                        const porc = (val / data.results.total) * 100;
-                       
-                       const labelOp = op === '__TEXTO_LIBRE__' ? 'Votos Escritos' : op;
                        return (
                          <div key={op}>
                             <div className="flex justify-between text-sm mb-1 text-gray-700 font-bold">
-                               <span>{labelOp}</span>
+                               <span>{op === '__TEXTO_LIBRE__' ? 'Votos Escritos' : op}</span>
                                <span>{porc.toFixed(2)}%</span>
                             </div>
                             <div className="h-4 bg-gray-100 rounded-full overflow-hidden shadow-inner">
@@ -439,9 +443,7 @@ export default function SalaVirtual() {
            </div>
         </div>
 
-        {/* COLUMNA DERECHA */}
         <div className="space-y-6">      
-          {/* PANEL ADMIN */}
           {isAdmin ? (
             <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-lg ring-1 ring-black/5">
               <div className="bg-gray-50 px-5 py-4 border-b border-gray-200 flex justify-between items-center">
@@ -450,18 +452,10 @@ export default function SalaVirtual() {
               </div>
               
               <div className="p-5 space-y-6">
-                
-                {/* 1. CONFIGURACIONES */}
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Base Quórum</label>
                   <div className="flex mt-1 gap-2">
-                    <input 
-                      type="number" 
-                      className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition" 
-                      placeholder={data.base}
-                      value={baseInput}
-                      onChange={e => setBaseInput(e.target.value)}
-                    />
+                    <input type="number" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder={data.base} value={baseInput} onChange={e => setBaseInput(e.target.value)} />
                     <button onClick={updateBase} className="bg-gray-800 text-white px-4 rounded font-bold text-sm hover:bg-black transition">Set</button>
                   </div>
                 </div>
@@ -469,26 +463,15 @@ export default function SalaVirtual() {
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Link Transmisión</label>
                   <div className="flex gap-2">
-                    <input 
-                      type="text" 
-                      className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition" 
-                      placeholder="Ej: https://meet.google.com/..."
-                      value={videoInput}
-                      onChange={e => setVideoInput(e.target.value)}
-                    />
+                    <input type="text" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="URL Meet/Youtube" value={videoInput} onChange={e => setVideoInput(e.target.value)} />
                     <button onClick={updateVideo} className="bg-gray-800 text-white px-4 rounded font-bold text-sm hover:bg-black transition">Set</button>
                   </div> 
                 </div>
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Subir Documento</label>
-                  <div className="flex items-center gap-2 mt-1 border border-dashed border-gray-300 p-2 rounded bg-gray-50 hover:bg-gray-100 transition">
-                    <input 
-                      id="fileInput"
-                      type="file" 
-                      className="w-full text-xs text-gray-600 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                      onChange={e => setFile(e.target.files[0])}
-                    />
-                    <button onClick={uploadFile} className="bg-blue-600 text-white p-1.5 rounded shadow hover:bg-blue-700 transition">
+                  <div className="flex items-center gap-2 mt-1 border border-dashed border-gray-300 p-2 rounded bg-gray-50">
+                    <input id="fileInput" type="file" className="w-full text-xs" onChange={e => setFile(e.target.files[0])} />
+                    <button onClick={uploadFile} className="bg-blue-600 text-white p-1.5 rounded shadow">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
                     </button>
                   </div>
@@ -496,92 +479,46 @@ export default function SalaVirtual() {
 
                 <div className="border-t border-gray-100"></div>
 
-                {/* 4. GESTIÓN VOTACIÓN (MEJORADO) */}
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase mb-3 block tracking-wider">Crear Votación</label>
                    {data.activePoll ? (
                       <div className="bg-red-50 p-4 rounded-lg border border-red-100 text-center animate-pulse ring-1 ring-red-200">
-                         <p className="text-xs text-red-700 font-bold mb-3 uppercase">⛔ Votación en Progreso</p>
-                         <button onClick={closePoll} className="w-full bg-red-600 text-white py-2 rounded shadow hover:bg-red-700 font-bold text-sm transition">
-                           FINALIZAR AHORA
-                         </button>
+                          <p className="text-xs text-red-700 font-bold mb-3 uppercase">⛔ Votación en Progreso</p>
+                          <button onClick={closePoll} className="w-full bg-red-600 text-white py-2 rounded shadow hover:bg-red-700 font-bold text-sm transition">FINALIZAR AHORA</button>
                       </div>
                    ) : (
                     <div className="space-y-3">
-                      <input 
-                        className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" 
-                        placeholder="Pregunta..." 
-                        value={pollPregunta}
-                        onChange={e => setPollPregunta(e.target.value)}
-                      />
-                      
-                      <select 
-                        className="w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
-                        value={pollType}
-                        onChange={e => setPollType(e.target.value)}
-                      >
+                      <input className="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="Pregunta..." value={pollPregunta} onChange={e => setPollPregunta(e.target.value)} />
+                      <select className="w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white" value={pollType} onChange={e => setPollType(e.target.value)}>
                         <option value="sino">Tipo: Si / No </option>
-                        <option value="unica">Tipo: Selección Única (Opciones)</option>
+                        <option value="unica">Tipo: Selección Única</option>
                         <option value="escala">Tipo: Escala Numérica</option>
-                        <option value="abierta">Tipo: Texto Libre (Respuesta escrita)</option>
+                        <option value="abierta">Tipo: Texto Libre</option>
                       </select>
-                       {/* Inputs condicionales según el tipo */} 
                       {pollType === 'unica' && (
                         <div>
-                            <input 
-                            className="w-full border border-yellow-300 bg-yellow-50 text-gray-900 rounded px-3 py-2 text-sm" 
-                            placeholder="Opciones separadas por coma (A, B, C)" 
-                            value={pollOpciones}
-                            onChange={e => setPollOpciones(e.target.value)}
-                            />
-                            <p className="text-[10px] text-gray-400 mt-1">Ej: Candidato 1, Candidato 2, Voto en Blanco</p>
+                            <input className="w-full border border-yellow-300 bg-yellow-50 text-gray-900 rounded px-3 py-2 text-sm" placeholder="Opciones sep. por coma" value={pollOpciones} onChange={e => setPollOpciones(e.target.value)} />
                         </div>
                       )}
-
                       {pollType === 'escala' && (
-                        <div>
-                             <input 
-                                type="number"
-                                className="w-full border border-gray-300 rounded px-3 py-2 text-sm" 
-                                placeholder="Número máximo (Ej: 5)" 
-                                value={pollOpciones}
-                                onChange={e => setPollOpciones(e.target.value)}
-                            />
-                            <p className="text-[10px] text-gray-400 mt-1">Se generarán opciones del 1 al {pollOpciones || 5}</p>
-                        </div>
+                         <input type="number" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="Máximo (Ej: 5)" value={pollOpciones} onChange={e => setPollOpciones(e.target.value)} />
                       )}
-
-                      {pollType === 'abierta' && (
-                          <div className="bg-gray-100 p-3 rounded text-xs text-gray-600 border border-gray-200 flex items-center gap-2">
-                              <span>✍️</span>
-                              Los usuarios verán un cuadro de texto para escribir su respuesta libremente.
-                          </div>
-                      )}
-
-                      <button
-                        onClick={createPoll}
-                        className="w-full bg-[#4f532a] text-white py-2.5 rounded font-bold text-sm shadow hover:bg-[#6b6f3b] transition flex justify-center items-center gap-2 mt-2"
-                      >
+                      <button onClick={createPoll} className="w-full bg-[#4f532a] text-white py-2.5 rounded font-bold text-sm shadow hover:bg-[#6b6f3b] transition flex justify-center items-center gap-2 mt-2">
                         <span>LANZAR VOTACIÓN</span>
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                        </svg>
                       </button>
-
                     </div>
-                  )}
+                   )}
                 </div>
               </div>
             </div>
           ) : (
-            // USER VIEW RIGHT COLUMN     
             <div className="sticky top-6">
                 <div className="bg-gradient-to-r from-blue-50 to-white border border-blue-100 p-5 rounded-xl mb-6 shadow-sm">
                     <p className="text-xs uppercase text-gray-400 font-bold tracking-wider mb-1">Bienvenido</p>
                     <p className="text-lg font-bold text-blue-900">{user.nombre}</p>
                     <div className="flex items-center gap-2 mt-2">
                          <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-                         <p className="text-xs text-gray-600">Coeficiente asignado: <span className="font-bold">{parseFloat(user.coeficiente).toFixed(2)}</span></p>
+                         <p className="text-xs text-gray-600">Coeficiente: <span className="font-bold">{parseFloat(user.coeficiente).toFixed(2)}</span></p>
                     </div>
                 </div>
                 {VotingSection}

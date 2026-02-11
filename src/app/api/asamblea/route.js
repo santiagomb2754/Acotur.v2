@@ -4,8 +4,6 @@ import { pool } from '@/lib/db';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-// --- FUNCIÓN AUXILIAR (QUÓRUM) ---
-// Esta la dejamos igual: cuenta si el dueño O el representante están online.
 async function getCurrentQuorum(pool) {
   const [quorumResult] = await pool.query(`
       SELECT SUM(u.coeficiente) as total 
@@ -35,7 +33,7 @@ export async function GET(request) {
     // 2. Documentos
     const [docs] = await pool.query('SELECT * FROM documentos ORDER BY fecha DESC');
 
-    // 3. CÁLCULO DEL QUÓRUM GLOBAL
+    // 3. Quórum Global
     const [quorumResult] = await pool.query(`
       SELECT SUM(u.coeficiente) as total 
       FROM usuarios u
@@ -47,25 +45,30 @@ export async function GET(request) {
     const base = parseFloat(config.quorum_base) || 100;
     const quorumPorcentaje = base > 0 ? (totalPresente / base) * 100 : 0;
 
-    // 4. CÁLCULO DEL PODER INDIVIDUAL (LÓGICA AJUSTADA)
+    // 4. Poder Individual y Estado del Usuario
     let myPower = 0;
-    let amIRepresented = false; // Flag para saber si cedí mi poder
+    let amIRepresented = false;
+    let myStatus = { es_habilitado: 1, modo_asistencia: 'Virtual' }; // Default
 
     if (userId) {
-        // Obtenemos mis datos y vemos si tengo representante
-        const [me] = await pool.query('SELECT coeficiente, id_representante FROM usuarios WHERE id = ?', [userId]);
+        // Traemos datos básicos Y datos de asistencia
+        const [me] = await pool.query(`
+            SELECT u.coeficiente, u.id_representante, u.es_habilitado, a.modo_asistencia 
+            FROM usuarios u
+            LEFT JOIN asistencia a ON u.id = a.usuario_id
+            WHERE u.id = ?
+        `, [userId]);
         
         if (me.length > 0) {
-            // SI TENGO REPRESENTANTE, MI PODER DE VOTO ES 0 (Aunque esté Online)
+            // Guardamos el estado para enviarlo al front
+            myStatus.es_habilitado = me[0].es_habilitado;
+            myStatus.modo_asistencia = me[0].modo_asistencia || 'Virtual'; // Default si no ha llenado
+
             if (me[0].id_representante) {
                 myPower = 0;
                 amIRepresented = true;
             } else {
-                // SI SOY LIBRE O SOY REPRESENTANTE
                 const myBase = parseFloat(me[0].coeficiente || 0);
-
-                // Sumamos a TODOS los que me dieron poder (quitamos el "AND estado = 'Offline'")
-                // Ahora Juan suma el poder de María aunque ella esté conectada.
                 const [others] = await pool.query(`
                     SELECT SUM(coeficiente) as total 
                     FROM usuarios 
@@ -78,10 +81,11 @@ export async function GET(request) {
         }
     }
 
-    // 5. Votación Activa
+    // 5. Votación
     let activePoll = null;
     let results = { total: 0, opciones: {} };
 
+    // Solo buscamos votación si el usuario está habilitado (para ahorrar recursos) o para mostrar resultados
     const [pollRows] = await pool.query('SELECT * FROM votaciones WHERE activa = 1 LIMIT 1');
     if (pollRows.length > 0) {
       activePoll = pollRows[0];
@@ -103,7 +107,8 @@ export async function GET(request) {
       activePoll,
       results,
       userPower: myPower,
-      amIRepresented // Enviamos esto al front por si quieres mostrar un aviso tipo "Tu voto lo gestiona Juan"
+      amIRepresented,
+      userInfo: myStatus // Enviamos info crítica al front
     });
 
   } catch (error) {
@@ -118,34 +123,33 @@ export async function POST(request) {
       const body = await request.json();
       const { action } = body;
     
-      // --- ACTUALIZAR PRESENCIA ---
       if (action === 'update_presence') {
          const { userId, estado } = body;
          await pool.query('UPDATE usuarios SET estado = ?, ultimo_login = NOW() WHERE id = ?', [estado, userId]);
          return NextResponse.json({ success: true });
       }
 
-      // --- CONFIGURACIÓN ---
       if (action === 'update_config') {
         if (body.base) await pool.query('UPDATE configuracion SET quorum_base = ? WHERE id = 1', [body.base]);
         if (body.video !== undefined) await pool.query('UPDATE configuracion SET video_url = ? WHERE id = 1', [body.video]);
         return NextResponse.json({ success: true });
       }
 
-      // --- CREAR VOTACIÓN ---
       if (action === 'create_poll') {
-        const { pregunta, opciones } = body;
+        const { pregunta, opciones, type } = body; // Añadido type
         const quorumInicio = await getCurrentQuorum(pool);
         const opcionesString = Array.isArray(opciones) ? opciones.join(',') : opciones;
+        // Nota: Asegúrate de tener la columna 'type' en tu tabla votaciones si quieres persistirlo, 
+        // o guarda el type en alguna parte. Por ahora lo tratamos genérico.
+        // Si no tienes columna type en BD, el front ya maneja la lógica de visualización basándose en opciones.
 
         const [res] = await pool.query(
-          'INSERT INTO votaciones (pregunta, opciones, activa, fecha, quorum_inicio) VALUES (?, ?, ?, NOW(), ?)',
-          [pregunta, opcionesString, 1, quorumInicio]
+          'INSERT INTO votaciones (pregunta, opciones, activa, fecha, quorum_inicio, tipo) VALUES (?, ?, ?, NOW(), ?, ?)',
+          [pregunta, opcionesString, 1, quorumInicio, type || 'unica']
         );
         return NextResponse.json({ success: true, id: res.insertId });
       }
 
-      // --- CERRAR VOTACIÓN ---
       if (action === 'close_poll') {
         const quorumFin = await getCurrentQuorum(pool);
         await pool.query(
@@ -155,28 +159,27 @@ export async function POST(request) {
         return NextResponse.json({ success: true });
       }
     
-      // --- VOTAR (AQUÍ ESTÁ EL FILTRO DE SEGURIDAD) ---
       if (action === 'vote') {
         const { pollId, userId, respuesta } = body;
   
-        // 1. Verificar si ya votó
         const [existe] = await pool.query('SELECT id FROM votos WHERE votacion_id = ? AND usuario_id = ?', [pollId, userId]);
         if (existe.length > 0) return NextResponse.json({ error: 'Ya votaste' });
   
-        // 2. Verificar datos del usuario (Coeficiente y Representante)
-        const [miData] = await pool.query('SELECT coeficiente, id_representante FROM usuarios WHERE id = ?', [userId]);
+        const [miData] = await pool.query('SELECT coeficiente, id_representante, es_habilitado FROM usuarios WHERE id = ?', [userId]);
         
         if (miData.length === 0) return NextResponse.json({ error: 'Usuario no encontrado' });
 
-        // >>> BLOQUEO: Si tiene representante, NO puede votar <<<
+        // >>> NUEVO BLOQUEO: Usuario Inactivo <<<
+        if (miData[0].es_habilitado === 0) {
+             return NextResponse.json({ error: 'Usuario inhabilitado para votar.' });
+        }
+
         if (miData[0].id_representante) {
             return NextResponse.json({ error: 'No tienes permiso para votar, has cedido tu poder.' });
         }
 
         let miCoeficiente = parseFloat(miData[0].coeficiente || 0);
   
-        // 3. Calcular Poder Total (Sumar representados IGNORANDO si están offline)
-        // Quitamos el "AND estado = 'Offline'" para que Juan use el poder de María siempre
         const [representados] = await pool.query(`
           SELECT SUM(coeficiente) as total 
           FROM usuarios 
@@ -186,7 +189,6 @@ export async function POST(request) {
         const poderAdicional = parseFloat(representados[0].total || 0);
         const pesoTotalVoto = miCoeficiente + poderAdicional;
   
-        // 4. Registrar voto
         await pool.query('INSERT INTO votos (votacion_id, usuario_id, respuesta, coeficiente) VALUES (?, ?, ?, ?)',
           [pollId, userId, respuesta, pesoTotalVoto]);
         
