@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
-// IMPORTANTE: Añadimos chown, chmod y stat a las importaciones
-import { writeFile, mkdir, chown, chmod, stat } from 'fs/promises';
+import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
 
 export async function POST(request) {
@@ -15,41 +14,35 @@ export async function POST(request) {
     const nit = formData.get('nit');
     const email = formData.get('email');
     const celular = formData.get('celular');
-    
     const nombreAsistente = formData.get('nombre_asistente');
     const cedulaAsistente = formData.get('cedula_asistente');
     const celularAsistente = formData.get('celular_asistente');
-    
     const modoAsistencia = formData.get('modo_asistencia');
     const restricciones = formData.get('restricciones');
 
-    // --- VALIDACIÓN ---
+    // --- VALIDACIÓN DE SEGURIDAD 1: DATOS OBLIGATORIOS COMPLETOS ---
+    // Se agregan: celular y nombreRepresentante que faltaban
     if (!userId || !nombreEmpresa || !nombreRepresentante || !nit || !email || !celular || !modoAsistencia) {
-        return NextResponse.json({ error: 'Faltan datos obligatorios.' }, { status: 400 });
+        return NextResponse.json({ error: 'Faltan datos obligatorios. Por favor diligencia todo el formulario.' }, { status: 400 });
     }
 
-    // --- NO DUPLICADOS ---
+    // --- VALIDACIÓN DE SEGURIDAD 2: NO DUPLICADOS ---
     const [existe] = await pool.query('SELECT id FROM asistencia WHERE usuario_id = ?', [userId]);
     if (existe.length > 0) {
         await pool.query('UPDATE usuarios SET registro_completado = 1 WHERE id = ?', [userId]);
         return NextResponse.json({ success: true, message: 'El registro ya existía', modo: modoAsistencia });
     }
 
-    // 2. Manejo de Archivos
+    // 2. Manejo de Archivos (Poderes)
     const files = formData.getAll('poderes');
     const savedFilePaths = [];
 
+    // CORRECCIÓN RUTA: Usamos 'public/uploads' directamente para evitar error 404
+    // ya que sabemos que esa carpeta sí tiene permisos de lectura en tu servidor.
     const uploadDir = path.join(process.cwd(), 'public', 'uploads');
+    
+    // Aseguramos que exista (aunque ya debería existir por el otro módulo)
     await mkdir(uploadDir, { recursive: true });
-
-    // --- TRUCO DE PERMISOS ---
-    // Obtenemos la información de la carpeta uploads para saber quién es el dueño (acotur)
-    let folderStats;
-    try {
-        folderStats = await stat(uploadDir);
-    } catch (e) {
-        console.error("No se pudieron leer stats de la carpeta", e);
-    }
 
     if (files && files.length > 0) {
       for (const file of files) {
@@ -57,33 +50,20 @@ export async function POST(request) {
             const bytes = await file.arrayBuffer();
             const buffer = Buffer.from(bytes);
             
-            const safeName = file.name.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9.\-_]/g, '');
+            // Limpieza de nombre y PREFIJO para identificar que es un poder
+            const safeName = file.name.replace(/\s+/g, '_');
             const fileName = `PODER_${Date.now()}_${safeName}`;
             
             const filePath = path.join(uploadDir, fileName);
             await writeFile(filePath, buffer);
             
-            // --- CORRECCIÓN AUTOMÁTICA DE DUEÑO (FIX ROOT PROBLEM) ---
-            try {
-                // 1. Asignamos permisos de lectura pública (644)
-                await chmod(filePath, 0o644);
-                
-                // 2. Si pudimos leer el dueño de la carpeta, se lo asignamos al archivo
-                // Esto cambia el dueño de 'root' a 'acotur' automáticamente
-                if (folderStats) {
-                    await chown(filePath, folderStats.uid, folderStats.gid);
-                }
-            } catch (permError) {
-                console.error("Error asignando permisos:", permError);
-                // No detenemos el proceso, pero queda logueado
-            }
-            
+            // Guardamos la ruta accesible web
             savedFilePaths.push(`/uploads/${fileName}`);
         }
       }
     }
 
-    // 3. Base de Datos
+    // 3. Guardar en Base de Datos
     await pool.query(
       `INSERT INTO asistencia 
       (usuario_id, nombre_empresa, nombre_representante, nit, email, celular, 
@@ -92,12 +72,12 @@ export async function POST(request) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         userId, nombreEmpresa, nombreRepresentante, nit, email, celular,
-        nombreAsistente || '', cedulaAsistente || '', celularAsistente || '', modoAsistencia,
-        savedFilePaths.join(','), restricciones || ''
+        nombreAsistente, cedulaAsistente, celularAsistente, modoAsistencia,
+        savedFilePaths.join(','), restricciones
       ]
     );
 
-    // 4. Actualizar usuario
+    // 4. Actualizar estado del usuario
     await pool.query(
       `UPDATE usuarios SET registro_completado = 1 WHERE id = ?`,
       [userId]
@@ -109,4 +89,19 @@ export async function POST(request) {
     console.error("Error en API Asistencia:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+}
+
+// GET: Obtener datos
+export async function GET(request) {
+    const { searchParams } = new URL(request.url);
+    const userId = searchParams.get('userId');
+
+    if (!userId) return NextResponse.json({ error: 'Falta userId' }, { status: 400 });
+
+    try {
+        const [rows] = await pool.query('SELECT * FROM asistencia WHERE usuario_id = ? ORDER BY id DESC LIMIT 1', [userId]);
+        return NextResponse.json(rows[0] || {});
+    } catch (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
 }
