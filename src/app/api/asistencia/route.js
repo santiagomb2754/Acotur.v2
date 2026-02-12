@@ -14,16 +14,18 @@ export async function POST(request) {
     const nit = formData.get('nit');
     const email = formData.get('email');
     const celular = formData.get('celular');
+    // Datos asistente
     const nombreAsistente = formData.get('nombre_asistente');
     const cedulaAsistente = formData.get('cedula_asistente');
     const celularAsistente = formData.get('celular_asistente');
+    
     const modoAsistencia = formData.get('modo_asistencia');
     const restricciones = formData.get('restricciones');
 
-    // --- VALIDACIÓN DE SEGURIDAD 1: DATOS OBLIGATORIOS COMPLETOS ---
-    // Se agregan: celular y nombreRepresentante que faltaban
+    // --- VALIDACIÓN DE SEGURIDAD 1: DATOS OBLIGATORIOS ---
+    // Se valida que NO lleguen vacíos los campos críticos.
     if (!userId || !nombreEmpresa || !nombreRepresentante || !nit || !email || !celular || !modoAsistencia) {
-        return NextResponse.json({ error: 'Faltan datos obligatorios. Por favor diligencia todo el formulario.' }, { status: 400 });
+        return NextResponse.json({ error: 'Faltan datos obligatorios. Todos los campos de la empresa y contacto son requeridos.' }, { status: 400 });
     }
 
     // --- VALIDACIÓN DE SEGURIDAD 2: NO DUPLICADOS ---
@@ -37,11 +39,12 @@ export async function POST(request) {
     const files = formData.getAll('poderes');
     const savedFilePaths = [];
 
-    // CORRECCIÓN RUTA: Usamos 'public/uploads' directamente para evitar error 404
-    // ya que sabemos que esa carpeta sí tiene permisos de lectura en tu servidor.
+    // --- CORRECCIÓN RUTA DE ARCHIVOS ---
+    // Guardamos directamente en 'public/uploads' para asegurar compatibilidad con el servidor
+    // Usamos process.cwd() para encontrar la raíz del proyecto correctamente.
     const uploadDir = path.join(process.cwd(), 'public', 'uploads');
     
-    // Aseguramos que exista (aunque ya debería existir por el otro módulo)
+    // Nos aseguramos que la carpeta exista
     await mkdir(uploadDir, { recursive: true });
 
     if (files && files.length > 0) {
@@ -50,14 +53,14 @@ export async function POST(request) {
             const bytes = await file.arrayBuffer();
             const buffer = Buffer.from(bytes);
             
-            // Limpieza de nombre y PREFIJO para identificar que es un poder
-            const safeName = file.name.replace(/\s+/g, '_');
+            // Limpieza de nombre y PREFIJO 'PODER_' para identificarlos fácilmente
+            const safeName = file.name.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9.\-_]/g, '');
             const fileName = `PODER_${Date.now()}_${safeName}`;
             
             const filePath = path.join(uploadDir, fileName);
             await writeFile(filePath, buffer);
             
-            // Guardamos la ruta accesible web
+            // Guardamos la ruta relativa que sí funciona en el navegador
             savedFilePaths.push(`/uploads/${fileName}`);
         }
       }
@@ -72,8 +75,8 @@ export async function POST(request) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         userId, nombreEmpresa, nombreRepresentante, nit, email, celular,
-        nombreAsistente, cedulaAsistente, celularAsistente, modoAsistencia,
-        savedFilePaths.join(','), restricciones
+        nombreAsistente || '', cedulaAsistente || '', celularAsistente || '', modoAsistencia,
+        savedFilePaths.join(','), restricciones || ''
       ]
     );
 
