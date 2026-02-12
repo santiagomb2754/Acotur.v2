@@ -31,6 +31,7 @@ export async function POST(request) {
     // --- VALIDACIÓN DE SEGURIDAD 2: NO DUPLICADOS ---
     const [existe] = await pool.query('SELECT id FROM asistencia WHERE usuario_id = ?', [userId]);
     if (existe.length > 0) {
+        // Si ya existe, actualizamos el estado y retornamos éxito
         await pool.query('UPDATE usuarios SET registro_completado = 1 WHERE id = ?', [userId]);
         return NextResponse.json({ success: true, message: 'El registro ya existía', modo: modoAsistencia });
     }
@@ -39,12 +40,11 @@ export async function POST(request) {
     const files = formData.getAll('poderes');
     const savedFilePaths = [];
 
-    // --- CORRECCIÓN RUTA DE ARCHIVOS ---
-    // Guardamos directamente en 'public/uploads' para asegurar compatibilidad con el servidor
-    // Usamos process.cwd() para encontrar la raíz del proyecto correctamente.
+    // --- RUTA CORRECTA: Raíz de uploads (sin subcarpetas) ---
+    // Esto es vital para evitar errores 404 en el futuro
     const uploadDir = path.join(process.cwd(), 'public', 'uploads');
     
-    // Nos aseguramos que la carpeta exista
+    // Aseguramos que la carpeta exista
     await mkdir(uploadDir, { recursive: true });
 
     if (files && files.length > 0) {
@@ -53,14 +53,15 @@ export async function POST(request) {
             const bytes = await file.arrayBuffer();
             const buffer = Buffer.from(bytes);
             
-            // Limpieza de nombre y PREFIJO 'PODER_' para identificarlos fácilmente
+            // Limpieza de nombre y PREFIJO 'PODER_' OBLIGATORIO
+            // Esto mantiene el orden y coincide con la estructura actual
             const safeName = file.name.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9.\-_]/g, '');
             const fileName = `PODER_${Date.now()}_${safeName}`;
             
             const filePath = path.join(uploadDir, fileName);
             await writeFile(filePath, buffer);
             
-            // Guardamos la ruta relativa que sí funciona en el navegador
+            // Guardamos la ruta relativa correcta
             savedFilePaths.push(`/uploads/${fileName}`);
         }
       }
