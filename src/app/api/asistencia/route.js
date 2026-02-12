@@ -14,6 +14,7 @@ export async function POST(request) {
     const nit = formData.get('nit');
     const email = formData.get('email');
     const celular = formData.get('celular');
+    
     // Datos asistente
     const nombreAsistente = formData.get('nombre_asistente');
     const cedulaAsistente = formData.get('cedula_asistente');
@@ -23,9 +24,8 @@ export async function POST(request) {
     const restricciones = formData.get('restricciones');
 
     // --- VALIDACIÓN DE SEGURIDAD 1: DATOS OBLIGATORIOS ---
-    // Se valida que NO lleguen vacíos los campos críticos.
     if (!userId || !nombreEmpresa || !nombreRepresentante || !nit || !email || !celular || !modoAsistencia) {
-        return NextResponse.json({ error: 'Faltan datos obligatorios. Todos los campos de la empresa y contacto son requeridos.' }, { status: 400 });
+        return NextResponse.json({ error: 'Faltan datos obligatorios. Por favor diligencia todo el formulario.' }, { status: 400 });
     }
 
     // --- VALIDACIÓN DE SEGURIDAD 2: NO DUPLICADOS ---
@@ -41,7 +41,6 @@ export async function POST(request) {
     const savedFilePaths = [];
 
     // --- RUTA CORRECTA: Raíz de uploads (sin subcarpetas) ---
-    // Esto es vital para evitar errores 404 en el futuro
     const uploadDir = path.join(process.cwd(), 'public', 'uploads');
     
     // Aseguramos que la carpeta exista
@@ -53,8 +52,7 @@ export async function POST(request) {
             const bytes = await file.arrayBuffer();
             const buffer = Buffer.from(bytes);
             
-            // Limpieza de nombre y PREFIJO 'PODER_' OBLIGATORIO
-            // Esto mantiene el orden y coincide con la estructura actual
+            // Limpieza de nombre y PREFIJO 'PODER_'
             const safeName = file.name.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9.\-_]/g, '');
             const fileName = `PODER_${Date.now()}_${safeName}`;
             
