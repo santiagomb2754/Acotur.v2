@@ -145,16 +145,13 @@ export async function POST(request) {
 
       // --- LÓGICA DE CIERRE ESTRICTA ---
       if (action === 'end_assembly') {
-          // 1. Hora de Cierre Oficial (La foto instantánea)
           const fechaCierre = new Date(); 
-          
           await pool.query("UPDATE control_asamblea SET activa = 0, fecha_fin = NOW() WHERE activa = 1");
           
-          // 2. Traer Quorum Base Real
           const [configRows] = await pool.query('SELECT quorum_base FROM configuracion WHERE id = 1');
           const baseQuorum = configRows.length > 0 ? parseFloat(configRows[0].quorum_base) : 100;
 
-          // 3. Traer usuarios (FILTRANDO ADMINS)
+          // Traer usuarios (FILTRANDO ADMINS)
           const [usuarios] = await pool.query(`
               SELECT u.nombre, u.nombre_empresa, u.coeficiente, u.estado, u.ultimo_login, u.id_representante,
                      a.modo_asistencia, a.celular, rep.nombre as nombre_representante_legal
@@ -174,8 +171,7 @@ export async function POST(request) {
           const reporteUsuarios = usuarios.map(u => {
               const coef = parseFloat(u.coeficiente || 0);
               
-              // --- CORRECCIÓN: SOLO SI ESTÁ 'ONLINE' EN ESTE INSTANTE ---
-              // Ignoramos si entró hace 1 hora pero ya se salió.
+              // 1. Verificar presencia ONLINE exacta
               const isPresente = u.estado === 'Online';
               
               let horaInicioStr = '-';
@@ -185,27 +181,25 @@ export async function POST(request) {
                   totalCoeficientePresente += coef;
                   totalPresentes++;
                   
-                  // Hora Inicio: Su último login registrado
                   horaInicioStr = u.ultimo_login ? new Date(u.ultimo_login).toLocaleTimeString('es-CO') : 'Manual';
-                  
-                  // Hora Fin: La hora actual del cierre (porque estaba conectado al momento del cierre)
                   horaFinStr = fechaCierre.toLocaleTimeString('es-CO');
 
                   if (u.id_representante) totalPoderes++;
                   
-                  if (u.modo_asistencia === 'Virtual') asistentesVirtual++;
-                  else if (u.modo_asistencia === 'Presencial') asistentesPresencial++;
-                  else asistentesVirtual++; 
+                  // --- CORRECCIÓN CLAVE: CONTEO POR MODO ---
+                  // Solo sumamos si está explícitamente definido.
+                  // Si no tiene modo o dice "Sin Definir", NO se suma a ninguno.
+                  if (u.modo_asistencia === 'Virtual') {
+                      asistentesVirtual++;
+                  } else if (u.modo_asistencia === 'Presencial') {
+                      asistentesPresencial++;
+                  }
+                  // Si es null, 'No definido', o 'Sin Definir', no suma a ninguno de los dos grupos
               } else {
-                  // Si no está Online, se considera Ausente para el quórum final
-                  // Aunque haya entrado antes, para la foto final cuenta como ausente
-                  // Si quisieras ver a qué hora entró aunque ya no esté, podrías dejar horaInicioStr con el valor, 
-                  // pero el estado seguiría siendo 'Ausente'.
                   if (u.ultimo_login) {
                       const loginDate = new Date(u.ultimo_login);
                       const hoy = new Date();
                       hoy.setHours(0,0,0,0);
-                      // Solo mostramos hora de inicio si se conectó HOY, aunque ya se haya ido
                       if (loginDate >= hoy) {
                           horaInicioStr = loginDate.toLocaleTimeString('es-CO');
                       }
@@ -224,7 +218,6 @@ export async function POST(request) {
               };
           });
 
-          // Calculamos porcentaje sobre la BASE CONFIGURADA con los que realmente están ONLINE
           const porcentajeQuorum = (totalCoeficientePresente / baseQuorum) * 100;
 
           const stats = {
