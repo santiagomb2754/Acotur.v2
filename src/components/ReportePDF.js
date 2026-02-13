@@ -1,99 +1,114 @@
 import React from 'react';
 import { Page, Text, View, Document, StyleSheet } from '@react-pdf/renderer';
 
+// Estilos optimizados para manejo de grandes volúmenes de datos
 const styles = StyleSheet.create({
   page: {
     padding: 30,
     backgroundColor: '#ffffff',
     fontFamily: 'Helvetica',
-    fontSize: 9, // Letra un poco más pequeña para que quepa todo
+    fontSize: 10,
     color: '#333',
+    flexDirection: 'column',
   },
   header: {
-    marginBottom: 20,
+    marginBottom: 10,
     borderBottomWidth: 2,
     borderBottomColor: '#2563EB',
-    paddingBottom: 10,
+    paddingBottom: 5,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   title: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 'bold',
     color: '#1e3a8a',
     textTransform: 'uppercase',
   },
-  voteSection: {
-    marginBottom: 25,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-    paddingBottom: 20,
-    break: 'avoid', // Intenta no partir la sección entre páginas
+  subTitle: {
+    fontSize: 9,
+    color: '#666',
+  },
+  // Bloque de una votación
+  voteBlock: {
+    marginBottom: 20,
+    break: 'avoid', // Intenta no romper el título de la tabla
   },
   voteTitle: {
     fontSize: 12,
     fontWeight: 'bold',
-    marginBottom: 8,
-    color: '#111827',
+    marginBottom: 4,
+    color: '#000',
     backgroundColor: '#f3f4f6',
-    padding: 5,
+    padding: 4,
   },
   metaData: {
-    flexDirection: 'row',
-    marginBottom: 10,
     fontSize: 8,
+    marginBottom: 8,
     color: '#555',
-    gap: 15,
-  },
-  // --- TABLAS ---
-  table: {
-    display: 'table',
-    width: '100%', // Ancho total
-    borderStyle: 'solid',
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    marginBottom: 10,
-  },
-  tableRow: {
     flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
-    minHeight: 18, // Altura mínima de fila
-    alignItems: 'center',
-  },
-  tableHeader: {
-    backgroundColor: '#eff6ff',
-    fontWeight: 'bold',
-  },
-  tableCol: {
-    padding: 4,
-    borderRightWidth: 1,
-    borderRightColor: '#e5e7eb',
-  },
-  lastCol: {
-    borderRightWidth: 0,
+    gap: 10,
   },
   
-  // Anchos Específicos para Resumen
-  colRes1: { width: '60%' },
-  colRes2: { width: '20%', textAlign: 'center' },
-  colRes3: { width: '20%', textAlign: 'right' },
-
-  // Anchos Específicos para Detalle (Deben sumar 100%)
-  colDet1: { width: '35%' }, // Nombre
-  colDet2: { width: '35%' }, // Empresa
-  colDet3: { width: '15%', textAlign: 'center' }, // Voto
-  colDet4: { width: '15%', textAlign: 'right' }, // Coef
-
-  textBold: { fontWeight: 'bold' },
-  auditTitle: {
-    fontSize: 10,
+  // --- ESTILOS DE TABLA ---
+  tableContainer: {
+    marginTop: 5,
+    marginBottom: 15,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 14,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#e5e7eb',
+  },
+  headerRow: {
+    backgroundColor: '#eff6ff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#bfdbfe',
+    minHeight: 16,
+  },
+  cell: {
+    paddingLeft: 4,
+    paddingRight: 4,
+    paddingTop: 2,
+    paddingBottom: 2,
+    fontSize: 8,
+  },
+  cellHeader: {
+    fontSize: 8,
     fontWeight: 'bold',
-    marginTop: 10,
-    marginBottom: 5,
-    color: '#4b5563',
-    textDecoration: 'underline',
+    color: '#1e3a8a',
+  },
+  
+  // Anchos para TABLA RESUMEN (Total 100%)
+  wResOption: { width: '60%' },
+  wResVotes: { width: '20%', textAlign: 'center' },
+  wResPerc: { width: '20%', textAlign: 'right' },
+
+  // Anchos para TABLA AUDITORÍA (Total 100%)
+  // Ajustados para dar espacio a nombres largos
+  wAudUser: { width: '30%' },
+  wAudComp: { width: '40%' }, // Más espacio para la empresa
+  wAudVote: { width: '15%', textAlign: 'center' },
+  wAudCoef: { width: '15%', textAlign: 'right' },
+
+  // Utilidades
+  bold: { fontWeight: 'bold' },
+  zebra: { backgroundColor: '#f9fafb' },
+  
+  footer: {
+    position: 'absolute',
+    bottom: 20,
+    left: 30,
+    right: 30,
+    textAlign: 'center',
+    fontSize: 8,
+    color: '#9ca3af',
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+    paddingTop: 5,
   }
 });
 
@@ -104,84 +119,97 @@ const ReportePDF = ({ historial }) => {
     <Document>
       <Page size="A4" style={styles.page}>
         
-        {/* Encabezado General */}
-        <View style={styles.header}>
+        {/* ENCABEZADO (Se repite en cada página si es necesario, gracias a fixed) */}
+        <View style={styles.header} fixed>
           <View>
-            <Text style={styles.title}>Acta de Votación Acotur</Text>
-            <Text style={{fontSize: 8, color: '#666'}}>Informe generado automáticamente</Text>
+            <Text style={styles.title}>Acta Oficial de Votación</Text>
+            <Text style={styles.subTitle}>Asamblea General ACOTUR</Text>
           </View>
-          <Text style={{fontSize: 8}}>{fechaReporte}</Text>
+          <View>
+             <Text style={styles.subTitle}>Generado: {fechaReporte}</Text>
+          </View>
         </View>
 
-        {/* Iteramos sobre cada votación (puede ser 1 o muchas) */}
+        {/* CONTENIDO */}
         {historial.map((item, index) => {
            let maxVal = -1;
            let winner = '';
-           Object.entries(item.resultados || {}).forEach(([op, val]) => {
-               if(val > maxVal) { maxVal = val; winner = op; }
-           });
+           if (item.resultados) {
+               Object.entries(item.resultados).forEach(([op, val]) => {
+                   if(val > maxVal) { maxVal = val; winner = op; }
+               });
+           }
 
            return (
-            <View key={item.id} style={styles.voteSection} wrap={false}>
-              <Text style={styles.voteTitle}>Pregunta {index + 1}: {item.pregunta}</Text>
+            <View key={item.id} wrap={false}> 
+              {/* wrap={false} intenta mantener el título junto con al menos una parte de la tabla */}
+              
+              <Text style={styles.voteTitle}>
+                {index + 1}. {item.pregunta}
+              </Text>
               
               <View style={styles.metaData}>
-                <Text>Quórum Inicio: {parseFloat(item.quorum_inicio || 0).toFixed(2)}%</Text>
-                <Text>Quórum Cierre: {parseFloat(item.quorum_fin || 0).toFixed(2)}%</Text>
                 <Text>ID: {item.id}</Text>
+                <Text>|</Text>
+                <Text>Quórum Inicio: {parseFloat(item.quorum_inicio || 0).toFixed(2)}%</Text>
+                <Text>|</Text>
+                <Text>Quórum Cierre: {parseFloat(item.quorum_fin || 0).toFixed(2)}%</Text>
               </View>
 
-              {/* TABLA RESUMEN */}
-              <Text style={{fontSize: 8, marginBottom: 2, fontWeight: 'bold'}}>Resultados Consolidados:</Text>
-              <View style={styles.table}>
-                <View style={[styles.tableRow, styles.tableHeader]}>
-                  <View style={[styles.tableCol, styles.colRes1]}><Text style={styles.textBold}>Opción</Text></View>
-                  <View style={[styles.tableCol, styles.colRes2]}><Text style={styles.textBold}>Votos</Text></View>
-                  <View style={[styles.tableCol, styles.colRes3, styles.lastCol]}><Text style={styles.textBold}>%</Text></View>
+              {/* 1. TABLA RESUMEN */}
+              <Text style={{fontSize:9, fontWeight:'bold', marginTop:5}}>Consolidado:</Text>
+              <View style={styles.tableContainer}>
+                {/* Header Resumen */}
+                <View style={[styles.row, styles.headerRow]}>
+                    <Text style={[styles.cell, styles.cellHeader, styles.wResOption]}>Opción</Text>
+                    <Text style={[styles.cell, styles.cellHeader, styles.wResVotes]}>Votos</Text>
+                    <Text style={[styles.cell, styles.cellHeader, styles.wResPerc]}>%</Text>
                 </View>
+                {/* Filas Resumen */}
                 {Object.entries(item.resultados || {}).map(([op, val]) => {
                     const pct = item.total > 0 ? (val / item.total) * 100 : 0;
                     return (
-                        <View key={op} style={styles.tableRow}>
-                            <View style={[styles.tableCol, styles.colRes1]}>
-                                <Text>{op} {op === winner ? '(Ganador)' : ''}</Text>
-                            </View>
-                            <View style={[styles.tableCol, styles.colRes2]}>
-                                <Text>{val.toFixed(2)}</Text>
-                            </View>
-                            <View style={[styles.tableCol, styles.colRes3, styles.lastCol]}>
-                                <Text>{pct.toFixed(2)}%</Text>
-                            </View>
+                        <View key={op} style={styles.row}>
+                            <Text style={[styles.cell, styles.wResOption]}>
+                                {op} {op === winner ? '(Ganador)' : ''}
+                            </Text>
+                            <Text style={[styles.cell, styles.wResVotes]}>{val.toFixed(2)}</Text>
+                            <Text style={[styles.cell, styles.wResPerc]}>{pct.toFixed(2)}%</Text>
                         </View>
                     );
                 })}
               </View>
 
-              {/* TABLA DETALLE */}
-              <Text style={styles.auditTitle}>Auditoría Individual:</Text>
-              <View style={styles.table}>
-                 <View style={[styles.tableRow, styles.tableHeader]}>
-                    <View style={[styles.tableCol, styles.colDet1]}><Text style={styles.textBold}>Usuario</Text></View>
-                    <View style={[styles.tableCol, styles.colDet2]}><Text style={styles.textBold}>Empresa</Text></View>
-                    <View style={[styles.tableCol, styles.colDet3]}><Text style={styles.textBold}>Voto</Text></View>
-                    <View style={[styles.tableCol, styles.colDet4, styles.lastCol]}><Text style={styles.textBold}>Coef.</Text></View>
-                 </View>
-                 {item.detalles && item.detalles.map((d, i) => (
-                     <View key={i} style={styles.tableRow}>
-                        <View style={[styles.tableCol, styles.colDet1]}><Text>{d.nombre || 'Anonimo'}</Text></View>
-                        <View style={[styles.tableCol, styles.colDet2]}><Text>{d.nombre_empresa || '-'}</Text></View>
-                        <View style={[styles.tableCol, styles.colDet3]}><Text>{d.respuesta}</Text></View>
-                        <View style={[styles.tableCol, styles.colDet4, styles.lastCol]}><Text>{parseFloat(d.coeficiente).toFixed(2)}</Text></View>
-                     </View>
-                 ))}
+              {/* 2. TABLA AUDITORÍA (LISTA LARGA) */}
+              <Text style={{fontSize:9, fontWeight:'bold', marginTop:5}}>Auditoría Individual:</Text>
+              
+              {/* Esta tabla NO tiene View contenedor para permitir que las filas fluyan entre páginas */}
+              {/* Header Auditoría (fixed para que se repita si la tabla salta de página) */}
+              <View style={[styles.row, styles.headerRow]}>
+                  <Text style={[styles.cell, styles.cellHeader, styles.wAudUser]}>Usuario</Text>
+                  <Text style={[styles.cell, styles.cellHeader, styles.wAudComp]}>Empresa</Text>
+                  <Text style={[styles.cell, styles.cellHeader, styles.wAudVote]}>Voto</Text>
+                  <Text style={[styles.cell, styles.cellHeader, styles.wAudCoef]}>Coef.</Text>
               </View>
+
+              {item.detalles && item.detalles.map((d, i) => (
+                  <View key={i} style={[styles.row, i % 2 !== 0 ? styles.zebra : {}]}>
+                      <Text style={[styles.cell, styles.wAudUser]}>{d.nombre || 'Anonimo'}</Text>
+                      <Text style={[styles.cell, styles.wAudComp]}>{d.nombre_empresa || '-'}</Text>
+                      <Text style={[styles.cell, styles.wAudVote]}>{d.respuesta}</Text>
+                      <Text style={[styles.cell, styles.wAudCoef]}>{parseFloat(d.coeficiente).toFixed(2)}</Text>
+                  </View>
+              ))}
+              
+              {/* Espacio final entre preguntas */}
+              <View style={{height: 20}}></View>
             </View>
            );
         })}
-        
-        <Text style={{position:'absolute', bottom: 20, left:0, right:0, textAlign:'center', fontSize:8, color:'#999'}}>
-            Sistema de Votación Acotur - Página generada el {fechaReporte}
-        </Text>
+
+        <Text style={styles.footer} fixed render={({ pageNumber, totalPages }) => (
+          `Página ${pageNumber} de ${totalPages} - Sistema de Votaciones Acotur`
+        )} />
       </Page>
     </Document>
   );

@@ -6,10 +6,10 @@ import ReportePDF from './ReportePDF';
 const BotonDescargaPDF = ({ historial, label = "Descargar PDF" }) => {
   if (!historial || historial.length === 0) return null;
 
-  // Si es un solo ítem, usamos su pregunta como nombre de archivo, si son varios, un nombre genérico
+  // Nombre dinámico del archivo
   const fileName = historial.length === 1 
       ? `Acta_Votacion_${historial[0].id}.pdf` 
-      : `Informe_Completo_Asamblea.pdf`;
+      : `Informe_General_Asamblea.pdf`;
 
   return (
     <PDFDownloadLink
@@ -19,7 +19,9 @@ const BotonDescargaPDF = ({ historial, label = "Descargar PDF" }) => {
     >
       {({ loading }) => (
           <>
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
             {loading ? 'Generando...' : label}
           </>
       )}
