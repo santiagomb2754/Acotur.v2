@@ -21,6 +21,7 @@ async function getCurrentQuorum(pool) {
   return ((totalPresente / base) * 100).toFixed(2);
 }
 
+// --- GET ---
 export async function GET(request) { 
   try {
     const { searchParams } = new URL(request.url);
@@ -151,7 +152,6 @@ export async function POST(request) {
           const [configRows] = await pool.query('SELECT quorum_base FROM configuracion WHERE id = 1');
           const baseQuorum = configRows.length > 0 ? parseFloat(configRows[0].quorum_base) : 100;
 
-          // Traer SOLO usuarios normales (no admins)
           const [usuarios] = await pool.query(`
               SELECT u.nombre, u.nombre_empresa, u.coeficiente, u.estado, u.ultimo_login, u.id_representante,
                      a.modo_asistencia, a.celular, rep.nombre as nombre_representante_legal
@@ -168,15 +168,17 @@ export async function POST(request) {
           let asistentesVirtual = 0;
           let asistentesPresencial = 0;
 
-          // Procesamos los datos y separamos las listas
           const reporteUsuarios = usuarios.map(u => {
               const coef = parseFloat(u.coeficiente || 0);
               
-              // ESTRICTO: Solo si está ONLINE en este instante
+              // --- CORRECCIÓN ESTRICTA: SOLO 'Online' ---
+              // Ignoramos logins pasados. Si no está conectado AHORA, no cuenta para el resumen.
               const isPresente = u.estado === 'Online';
               
               let horaInicioStr = '-';
               let horaFinStr = '-';
+              // Clasificación real para separar las tablas en el PDF
+              let clasificacion = 'Ausente'; 
 
               if (isPresente) {
                   totalCoeficientePresente += coef;
@@ -187,12 +189,23 @@ export async function POST(request) {
 
                   if (u.id_representante) totalPoderes++;
                   
-                  // CONTADORES SOLO SI ESTÁ PRESENTE
+                  // Clasificación estricta para el PDF
                   if (u.modo_asistencia === 'Presencial') {
                       asistentesPresencial++;
+                      clasificacion = 'Presencial';
                   } else {
-                      // Cualquier otro caso (Virtual o No definido) cuenta como Virtual si está conectado
                       asistentesVirtual++; 
+                      clasificacion = 'Virtual';
+                  }
+              } else {
+                  // Si está ausente pero entró hoy, mostramos hora de inicio por referencia
+                  if (u.ultimo_login) {
+                      const loginDate = new Date(u.ultimo_login);
+                      const hoy = new Date();
+                      hoy.setHours(0,0,0,0);
+                      if (loginDate >= hoy) {
+                          horaInicioStr = loginDate.toLocaleTimeString('es-CO');
+                      }
                   }
               }
 
@@ -201,8 +214,8 @@ export async function POST(request) {
                   empresa: u.nombre_empresa || '-',
                   coeficiente: coef.toFixed(2),
                   estado: isPresente ? 'Presente' : 'Ausente',
-                  modo: u.modo_asistencia || 'No definido', // Este es el modo declarado
-                  modo_real: isPresente ? (u.modo_asistencia === 'Presencial' ? 'Presencial' : 'Virtual') : 'Ausente', // Para clasificación
+                  modo: u.modo_asistencia || 'No definido',
+                  clasificacion_final: clasificacion, // Campo clave para separar tablas
                   hora_inicio: horaInicioStr,
                   hora_fin: horaFinStr,
                   representado_por: u.nombre_representante_legal || '-'
@@ -225,7 +238,7 @@ export async function POST(request) {
           return NextResponse.json({ success: true, reportData: reporteUsuarios, stats });
       }
 
-      // ... Resto de acciones igual ...
+      // --- OTROS ACTIONS ---
       if (action === 'update_presence') {
          const { userId, estado } = body;
          await pool.query('UPDATE usuarios SET estado = ?, ultimo_login = NOW() WHERE id = ?', [estado, userId]);

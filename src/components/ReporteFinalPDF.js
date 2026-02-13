@@ -8,7 +8,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'
   },
   title: { fontSize: 18, fontWeight: 'bold', color: '#1e3a8a', textTransform: 'uppercase' },
-  sectionTitle: { fontSize: 12, fontWeight: 'bold', marginTop: 15, marginBottom: 5, color: '#1e3a8a', backgroundColor: '#eff6ff', padding: 5 },
+  sectionTitle: { 
+      fontSize: 12, fontWeight: 'bold', marginTop: 15, marginBottom: 5, 
+      color: '#1e3a8a', backgroundColor: '#eff6ff', padding: 5 
+  },
   
   // Stats
   statsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 20 },
@@ -16,13 +19,15 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 8, color: '#666', textTransform: 'uppercase' },
   statValue: { fontSize: 12, fontWeight: 'bold', color: '#111' },
 
-  // Tabla Genérica
+  // Tabla
   table: { display: 'table', width: '100%', marginBottom: 10 },
   tableRow: { 
     flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#e5e7eb', minHeight: 18, alignItems: 'center',
     borderLeftWidth: 1, borderLeftColor: '#e5e7eb', borderRightWidth: 1, borderRightColor: '#e5e7eb'
   },
-  tableHeader: { backgroundColor: '#e5e7eb', fontWeight: 'bold', borderTopWidth: 1, borderTopColor: '#e5e7eb' },
+  tableHeader: { 
+      backgroundColor: '#e5e7eb', fontWeight: 'bold', borderTopWidth: 1, borderTopColor: '#e5e7eb' 
+  },
   tableCol: { padding: 4, borderRightWidth: 1, borderRightColor: '#e5e7eb' },
   lastCol: { borderRightWidth: 0 },
 
@@ -30,8 +35,8 @@ const styles = StyleSheet.create({
   wEmp: { width: '35%' },
   wUser: { width: '25%' },
   wMode: { width: '15%', textAlign: 'center' },
-  wTime: { width: '12%', textAlign: 'center', fontSize: 9 }, // Inicio
-  wTimeEnd: { width: '13%', textAlign: 'center', fontSize: 9 }, // Fin
+  wTime: { width: '12%', textAlign: 'center', fontSize: 9 }, 
+  wTimeEnd: { width: '13%', textAlign: 'center', fontSize: 9 }, 
 
   // Columnas Ausentes
   wEmpAus: { width: '50%' },
@@ -44,9 +49,10 @@ const ReporteFinalPDF = ({ data, stats }) => {
   const fecha = new Date().toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' });
   const hora = new Date().toLocaleTimeString('es-CO');
 
-  // Filtramos las listas aquí para mostrarlas separadas
-  const presentes = data.filter(u => u.estado === 'Presente');
-  const ausentes = data.filter(u => u.estado === 'Ausente');
+  // FILTRADO ESTRICTO DE LISTAS PARA TABLAS SEPARADAS
+  const presenciales = data.filter(u => u.clasificacion_final === 'Presencial');
+  const virtuales = data.filter(u => u.clasificacion_final === 'Virtual');
+  const ausentes = data.filter(u => u.clasificacion_final === 'Ausente');
 
   return (
     <Document>
@@ -74,32 +80,45 @@ const ReporteFinalPDF = ({ data, stats }) => {
             <View style={styles.statBox}><Text style={styles.statLabel}>Virtuales / Remotos</Text><Text style={styles.statValue}>{stats.virtual}</Text></View>
         </View>
 
-        {/* TABLA 1: ASISTENTES CONFIRMADOS */}
-        <Text style={styles.sectionTitle}>Listado de Asistentes ({presentes.length})</Text>
+        {/* TABLA 1: ASISTENTES PRESENCIALES */}
+        <Text style={styles.sectionTitle}>Asistentes Presenciales ({presenciales.length})</Text>
         <View style={styles.table}>
             <View style={[styles.tableRow, styles.tableHeader]} fixed>
                 <View style={[styles.tableCol, styles.wEmp]}><Text>Empresa</Text></View>
                 <View style={[styles.tableCol, styles.wUser]}><Text>Usuario</Text></View>
-                <View style={[styles.tableCol, styles.wMode]}><Text>Modo</Text></View>
                 <View style={[styles.tableCol, styles.wTime]}><Text>Inicio</Text></View>
                 <View style={[styles.tableCol, styles.wTimeEnd, styles.lastCol]}><Text>Cierre</Text></View>
             </View>
-            {presentes.map((u, i) => (
+            {presenciales.length > 0 ? presenciales.map((u, i) => (
                 <View key={i} style={styles.tableRow} wrap={false}>
                     <View style={[styles.tableCol, styles.wEmp]}><Text>{u.empresa}</Text></View>
                     <View style={[styles.tableCol, styles.wUser]}><Text>{u.usuario}</Text></View>
-                    <View style={[styles.tableCol, styles.wMode]}>
-                        <Text style={{color: u.modo_real === 'Presencial' ? '#d97706' : '#2563EB', fontWeight: 'bold'}}>
-                            {u.modo_real}
-                        </Text>
-                    </View>
                     <View style={[styles.tableCol, styles.wTime]}><Text>{u.hora_inicio}</Text></View>
                     <View style={[styles.tableCol, styles.wTimeEnd, styles.lastCol]}><Text>{u.hora_fin}</Text></View>
                 </View>
-            ))}
+            )) : <View style={styles.tableRow}><Text style={{padding:4, color:'#999'}}>Ninguno</Text></View>}
         </View>
 
-        {/* TABLA 2: AUSENTES (Para registro) */}
+        {/* TABLA 2: ASISTENTES VIRTUALES */}
+        <Text style={styles.sectionTitle}>Asistentes Virtuales ({virtuales.length})</Text>
+        <View style={styles.table}>
+            <View style={[styles.tableRow, styles.tableHeader]} fixed>
+                <View style={[styles.tableCol, styles.wEmp]}><Text>Empresa</Text></View>
+                <View style={[styles.tableCol, styles.wUser]}><Text>Usuario</Text></View>
+                <View style={[styles.tableCol, styles.wTime]}><Text>Inicio</Text></View>
+                <View style={[styles.tableCol, styles.wTimeEnd, styles.lastCol]}><Text>Cierre</Text></View>
+            </View>
+            {virtuales.length > 0 ? virtuales.map((u, i) => (
+                <View key={i} style={styles.tableRow} wrap={false}>
+                    <View style={[styles.tableCol, styles.wEmp]}><Text>{u.empresa}</Text></View>
+                    <View style={[styles.tableCol, styles.wUser]}><Text>{u.usuario}</Text></View>
+                    <View style={[styles.tableCol, styles.wTime]}><Text>{u.hora_inicio}</Text></View>
+                    <View style={[styles.tableCol, styles.wTimeEnd, styles.lastCol]}><Text>{u.hora_fin}</Text></View>
+                </View>
+            )) : <View style={styles.tableRow}><Text style={{padding:4, color:'#999'}}>Ninguno</Text></View>}
+        </View>
+
+        {/* TABLA 3: AUSENTES */}
         <Text style={styles.sectionTitle}>Usuarios Ausentes ({ausentes.length})</Text>
         <View style={styles.table}>
             <View style={[styles.tableRow, styles.tableHeader]} fixed>
@@ -115,7 +134,7 @@ const ReporteFinalPDF = ({ data, stats }) => {
         </View>
 
         <Text style={styles.footer} fixed render={({ pageNumber, totalPages }) => (
-          `Página ${pageNumber} de ${totalPages} - Sistema de Votación Acotur`
+          `Página ${pageNumber} de ${totalPages} - Sistema de Votación Acotur - Informe oficial de cierre.`
         )} />
       </Page>
     </Document>
