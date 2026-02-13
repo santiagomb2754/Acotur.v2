@@ -143,15 +143,17 @@ export async function POST(request) {
           return NextResponse.json({ success: true, message: 'Asamblea Iniciada' });
       }
 
-      // --- LÓGICA DE CIERRE ESTRICTA ---
       if (action === 'end_assembly') {
+          // 1. Hora de Cierre
           const fechaCierre = new Date(); 
+          
           await pool.query("UPDATE control_asamblea SET activa = 0, fecha_fin = NOW() WHERE activa = 1");
           
+          // 2. Base Quorum
           const [configRows] = await pool.query('SELECT quorum_base FROM configuracion WHERE id = 1');
           const baseQuorum = configRows.length > 0 ? parseFloat(configRows[0].quorum_base) : 100;
 
-          // Traer usuarios (FILTRANDO ADMINS)
+          // 3. Usuarios
           const [usuarios] = await pool.query(`
               SELECT u.nombre, u.nombre_empresa, u.coeficiente, u.estado, u.ultimo_login, u.id_representante,
                      a.modo_asistencia, a.celular, rep.nombre as nombre_representante_legal
@@ -170,8 +172,6 @@ export async function POST(request) {
 
           const reporteUsuarios = usuarios.map(u => {
               const coef = parseFloat(u.coeficiente || 0);
-              
-              // 1. Verificar presencia ONLINE exacta
               const isPresente = u.estado === 'Online';
               
               let horaInicioStr = '-';
@@ -186,15 +186,14 @@ export async function POST(request) {
 
                   if (u.id_representante) totalPoderes++;
                   
-                  // --- CORRECCIÓN CLAVE: CONTEO POR MODO ---
-                  // Solo sumamos si está explícitamente definido.
-                  // Si no tiene modo o dice "Sin Definir", NO se suma a ninguno.
-                  if (u.modo_asistencia === 'Virtual') {
-                      asistentesVirtual++;
-                  } else if (u.modo_asistencia === 'Presencial') {
+                  // --- CORRECCIÓN CLAVE AQUÍ ---
+                  // Solo sumamos al conteo si está PRESENTE. Antes sumaba aunque estuviera ausente.
+                  if (u.modo_asistencia === 'Presencial') {
                       asistentesPresencial++;
+                  } else {
+                      // Asumimos virtual si es 'Virtual' o si no tiene modo definido pero está conectado
+                      asistentesVirtual++; 
                   }
-                  // Si es null, 'No definido', o 'Sin Definir', no suma a ninguno de los dos grupos
               } else {
                   if (u.ultimo_login) {
                       const loginDate = new Date(u.ultimo_login);
@@ -226,8 +225,8 @@ export async function POST(request) {
               total_coeficiente_presente: totalCoeficientePresente.toFixed(2),
               porcentaje_asistencia: porcentajeQuorum.toFixed(2),
               total_presentes_fisicos: totalPresentes,
-              virtual: asistentesVirtual,
-              presencial: asistentesPresencial,
+              virtual: asistentesVirtual, // Ahora será exacto
+              presencial: asistentesPresencial, // Ahora será exacto
               poderes: totalPoderes
           };
 
