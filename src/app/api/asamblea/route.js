@@ -21,20 +21,16 @@ async function getCurrentQuorum(pool) {
   return ((totalPresente / base) * 100).toFixed(2);
 }
 
-// --- GET ---
 export async function GET(request) { 
   try {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
 
-    // 1. Configuración
     const [configRows] = await pool.query('SELECT * FROM configuracion WHERE id = 1');
     const config = configRows[0] || { quorum_base: 100, video_url: '' };
 
-    // 2. Documentos
     const [docs] = await pool.query('SELECT * FROM documentos ORDER BY fecha DESC');
 
-    // 3. Quórum Global (Excluyendo Admins)
     const [quorumResult] = await pool.query(`
       SELECT SUM(u.coeficiente) as total 
       FROM usuarios u
@@ -47,14 +43,12 @@ export async function GET(request) {
     const base = parseFloat(config.quorum_base) || 100;
     const quorumPorcentaje = base > 0 ? (totalPresente / base) * 100 : 0;
 
-    // 4. Estado de Asamblea
     let asambleaActiva = null;
     try {
         const [activeRows] = await pool.query("SELECT * FROM control_asamblea WHERE activa = 1 LIMIT 1");
         if (activeRows.length > 0) asambleaActiva = activeRows[0];
     } catch (e) {}
 
-    // 5. Poder Individual
     let myPower = 0;
     let amIRepresented = false;
     let myStatus = { es_habilitado: 1, modo_asistencia: 'Virtual' }; 
@@ -88,7 +82,6 @@ export async function GET(request) {
         }
     }
 
-    // 6. Votación Activa
     let activePoll = null;
     let results = { total: 0, opciones: {} };
 
@@ -151,16 +144,14 @@ export async function POST(request) {
 
       // --- LÓGICA DE CIERRE ESTRICTA ---
       if (action === 'end_assembly') {
-          // 1. Hora de Cierre Oficial (Foto Instantánea)
           const fechaCierre = new Date(); 
           
           await pool.query("UPDATE control_asamblea SET activa = 0, fecha_fin = NOW() WHERE activa = 1");
           
-          // 2. Traer Quorum Base Real
           const [configRows] = await pool.query('SELECT quorum_base FROM configuracion WHERE id = 1');
           const baseQuorum = configRows.length > 0 ? parseFloat(configRows[0].quorum_base) : 100;
 
-          // 3. Traer usuarios (FILTRANDO ADMINS)
+          // Traer SOLO usuarios normales (no admins)
           const [usuarios] = await pool.query(`
               SELECT u.nombre, u.nombre_empresa, u.coeficiente, u.estado, u.ultimo_login, u.id_representante,
                      a.modo_asistencia, a.celular, rep.nombre as nombre_representante_legal
@@ -177,11 +168,11 @@ export async function POST(request) {
           let asistentesVirtual = 0;
           let asistentesPresencial = 0;
 
+          // Procesamos los datos y separamos las listas
           const reporteUsuarios = usuarios.map(u => {
               const coef = parseFloat(u.coeficiente || 0);
               
-              // --- CORRECCIÓN FINAL: PRESENCIA ESTRICTA ---
-              // Solo cuenta si está 'Online' en este milisegundo.
+              // ESTRICTO: Solo si está ONLINE en este instante
               const isPresente = u.estado === 'Online';
               
               let horaInicioStr = '-';
@@ -191,29 +182,17 @@ export async function POST(request) {
                   totalCoeficientePresente += coef;
                   totalPresentes++;
                   
-                  // Hora Inicio: Su último login registrado
                   horaInicioStr = u.ultimo_login ? new Date(u.ultimo_login).toLocaleTimeString('es-CO') : 'Manual';
-                  // Hora Fin: La hora actual del cierre
                   horaFinStr = fechaCierre.toLocaleTimeString('es-CO');
 
                   if (u.id_representante) totalPoderes++;
                   
-                  // CONTADORES PARA RESUMEN (Solo si está presente)
+                  // CONTADORES SOLO SI ESTÁ PRESENTE
                   if (u.modo_asistencia === 'Presencial') {
                       asistentesPresencial++;
                   } else {
-                      // Si dice 'Virtual' o 'No definido' (pero está online), cuenta como Virtual
+                      // Cualquier otro caso (Virtual o No definido) cuenta como Virtual si está conectado
                       asistentesVirtual++; 
-                  }
-              } else {
-                  // Si está Offline, ignoramos para el resumen y mostramos solo su último acceso si fue hoy
-                  if (u.ultimo_login) {
-                      const loginDate = new Date(u.ultimo_login);
-                      const hoy = new Date();
-                      hoy.setHours(0,0,0,0);
-                      if (loginDate >= hoy) {
-                          horaInicioStr = loginDate.toLocaleTimeString('es-CO');
-                      }
                   }
               }
 
@@ -222,14 +201,14 @@ export async function POST(request) {
                   empresa: u.nombre_empresa || '-',
                   coeficiente: coef.toFixed(2),
                   estado: isPresente ? 'Presente' : 'Ausente',
-                  modo: u.modo_asistencia || 'No definido',
+                  modo: u.modo_asistencia || 'No definido', // Este es el modo declarado
+                  modo_real: isPresente ? (u.modo_asistencia === 'Presencial' ? 'Presencial' : 'Virtual') : 'Ausente', // Para clasificación
                   hora_inicio: horaInicioStr,
                   hora_fin: horaFinStr,
                   representado_por: u.nombre_representante_legal || '-'
               };
           });
 
-          // Calculamos porcentaje sobre la BASE CONFIGURADA con los que realmente están ONLINE
           const porcentajeQuorum = (totalCoeficientePresente / baseQuorum) * 100;
 
           const stats = {
@@ -246,19 +225,17 @@ export async function POST(request) {
           return NextResponse.json({ success: true, reportData: reporteUsuarios, stats });
       }
 
-      // --- OTROS ACTIONS (Sin cambios) ---
+      // ... Resto de acciones igual ...
       if (action === 'update_presence') {
          const { userId, estado } = body;
          await pool.query('UPDATE usuarios SET estado = ?, ultimo_login = NOW() WHERE id = ?', [estado, userId]);
          return NextResponse.json({ success: true });
       }
-
       if (action === 'update_config') {
         if (body.base) await pool.query('UPDATE configuracion SET quorum_base = ? WHERE id = 1', [body.base]);
         if (body.video !== undefined) await pool.query('UPDATE configuracion SET video_url = ? WHERE id = 1', [body.video]);
         return NextResponse.json({ success: true });
       }
-
       if (action === 'create_poll') {
         const { pregunta, opciones } = body; 
         const quorumInicio = await getCurrentQuorum(pool);
@@ -269,7 +246,6 @@ export async function POST(request) {
         );
         return NextResponse.json({ success: true, id: res.insertId });
       }
-
       if (action === 'close_poll') {
         const quorumFin = await getCurrentQuorum(pool);
         await pool.query(
@@ -278,7 +254,6 @@ export async function POST(request) {
         );
         return NextResponse.json({ success: true });
       }
-    
       if (action === 'vote') {
         const { pollId, userId, respuesta } = body;
         const [existe] = await pool.query('SELECT id FROM votos WHERE votacion_id = ? AND usuario_id = ?', [pollId, userId]);
@@ -297,9 +272,7 @@ export async function POST(request) {
           [pollId, userId, respuesta, pesoTotalVoto]);
         return NextResponse.json({ success: true });
       }
-  
       return NextResponse.json({ error: 'Acción no válida' });
-  
     } catch (error) {
       console.error("Error API Asamblea POST:", error);
       return NextResponse.json({ error: error.message }, { status: 500 });
