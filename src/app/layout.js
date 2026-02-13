@@ -12,8 +12,14 @@ export default function RootLayout({ children }) {
   const [timeActive, setTimeActive] = useState("00:00:00");
   const [formSubmitting, setFormSubmitting] = useState(false);
   
-  const [selectedMode, setSelectedMode] = useState(null);
+  // Estado para el menú lateral
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true); // En escritorio arranca abierto
+  const [isMobile, setIsMobile] = useState(false);
+
+  // Estados para archivos visuales
   const [selectedFiles, setSelectedFiles] = useState([]);
+  const [selectedMode, setSelectedMode] = useState(null);
+  
   const formRef = useRef(null);
 
   useEffect(() => {
@@ -24,6 +30,23 @@ export default function RootLayout({ children }) {
     } else if (pathname !== '/login') {
       router.push('/login');
     }
+
+    // Detectar si es móvil para cerrar el menú por defecto
+    const handleResize = () => {
+      if (window.innerWidth < 1024) {
+        setIsMobile(true);
+        setIsSidebarOpen(false);
+      } else {
+        setIsMobile(false);
+        setIsSidebarOpen(true);
+      }
+    };
+
+    // Ejecutar al inicio
+    handleResize();
+    
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
   }, [pathname, router]);
 
   // Sincronizador de datos
@@ -106,11 +129,10 @@ export default function RootLayout({ children }) {
 
   const handleAttendanceSubmit = async (e) => {
       e.preventDefault();
-      
-      // Validación extra frontend por si acaso
       const formData = new FormData(formRef.current);
-      if(!formData.get('nombre_empresa') || !formData.get('nit') || !formData.get('celular')){
-          alert("Por favor completa todos los campos obligatorios.");
+      
+      if(!formData.get('nombre_empresa') || !formData.get('nit') || !formData.get('celular') || !formData.get('modo_asistencia')){
+          alert("Por favor completa todos los campos obligatorios marcados con *");
           return;
       }
 
@@ -157,7 +179,6 @@ export default function RootLayout({ children }) {
         <html lang="es">
           <body className="bg-gradient-to-br from-[#2c3010] to-[#4f532a] min-h-screen flex items-center justify-center p-4 md:p-8 font-sans">
               <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
-                  
                   <div className="bg-[#3a3d1e] p-8 text-center relative overflow-hidden">
                       <div className="absolute top-0 left-0 w-full h-full opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
                       <h1 className="text-3xl font-bold text-white tracking-wide relative z-10 uppercase">Registro de Asistencia</h1>
@@ -165,7 +186,6 @@ export default function RootLayout({ children }) {
                   </div>
                   
                   <div className="p-8 md:p-10 bg-[#f9fafb]">
-                      
                       <div className="bg-[#fffbeb] border-l-4 border-[#d97706] p-4 mb-8 rounded-r-lg shadow-sm">
                           <div className="flex items-start">
                               <div className="flex-shrink-0">
@@ -183,7 +203,7 @@ export default function RootLayout({ children }) {
                       </div>
 
                       <form ref={formRef} onSubmit={handleAttendanceSubmit} className="space-y-8">
-                          
+                          {/* SECCION 1 */}
                           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
                               <h4 className="text-sm font-bold text-[#4f532a] uppercase tracking-wider mb-4 border-b pb-2 flex items-center gap-2">
                                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
@@ -191,28 +211,29 @@ export default function RootLayout({ children }) {
                               </h4>
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                   <div className="relative group">
-                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Empresa *</label>
+                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Empresa <span className="text-red-500">*</span></label>
                                       <input type="text" name="nombre_empresa" defaultValue={usuario.nombre_empresa} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-[#f9fafb] focus:bg-white focus:ring-2 focus:ring-[#4f532a] outline-none font-semibold text-gray-700" required />
                                   </div>
                                   <div className="relative group">
-                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Representante Legal *</label>
+                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Representante Legal <span className="text-red-500">*</span></label>
                                       <input type="text" name="nombre_representante" defaultValue={usuario.nombre} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-[#f9fafb] focus:bg-white focus:ring-2 focus:ring-[#4f532a] outline-none font-semibold text-gray-700" required />
                                   </div>
                                   <div>
-                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">NIT *</label>
+                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">NIT <span className="text-red-500">*</span></label>
                                       <input type="text" name="nit" defaultValue={usuario.nit} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-[#f9fafb] focus:bg-white focus:ring-2 focus:ring-[#4f532a] outline-none font-semibold text-gray-700" required />
                                   </div>
                                   <div>
-                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Email *</label>
+                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Email <span className="text-red-500">*</span></label>
                                       <input type="email" name="email" defaultValue={usuario.email} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-[#f9fafb] focus:bg-white focus:ring-2 focus:ring-[#4f532a] outline-none font-semibold text-gray-700" required />
                                   </div>
                                   <div className="md:col-span-2">
-                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Celular de Contacto *</label>
+                                      <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Celular de Contacto <span className="text-red-500">*</span></label>
                                       <input type="tel" name="celular" placeholder="Ej: 300 123 4567" className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#4f532a] outline-none" required />
                                   </div>
                               </div>
                           </div>
 
+                          {/* SECCION 2 */}
                           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 relative overflow-hidden">
                              <div className="absolute top-0 left-0 w-1 h-full bg-[#4f532a]"></div>
                              <h4 className="text-sm font-bold text-[#4f532a] uppercase tracking-wider mb-4 border-b pb-2 flex items-center gap-2">
@@ -225,8 +246,9 @@ export default function RootLayout({ children }) {
                              </div>
                           </div>
 
+                          {/* SECCION 3 */}
                           <div>
-                              <label className="block text-sm font-bold text-slate-700 uppercase mb-3 text-center tracking-wider">¿Cómo asistirás a la asamblea?</label>
+                              <label className="block text-sm font-bold text-slate-700 uppercase mb-3 text-center tracking-wider">¿Cómo asistirás a la asamblea? <span className="text-red-500">*</span></label>
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                   <label className={`relative flex flex-col items-center p-6 border-2 rounded-xl cursor-pointer transition-all duration-300 hover:shadow-lg ${selectedMode === 'Virtual' ? 'border-[#4f532a] bg-[#f7f8f0] shadow-md transform scale-[1.02]' : 'border-gray-200 bg-white hover:border-[#9ba17b]'}`}>
                                       <input type="radio" name="modo_asistencia" value="Virtual" className="sr-only" required onChange={() => setSelectedMode('Virtual')} />
@@ -244,6 +266,7 @@ export default function RootLayout({ children }) {
                               </div>
                           </div>
 
+                          {/* SECCION 4 */}
                           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                               <div className="mb-6">
                                   <label className="block text-xs font-bold text-gray-500 uppercase mb-2 ml-1">
@@ -259,7 +282,6 @@ export default function RootLayout({ children }) {
                                       </label>
                                   </div>
                                   
-                                  {/* FEEDBACK VISUAL ARCHIVOS SELECCIONADOS */}
                                   {selectedFiles.length > 0 && (
                                       <div className="mt-3 grid grid-cols-1 gap-2 animate-fade-in">
                                           <p className="text-xs font-bold text-[#4f532a] mb-1">Archivos seleccionados ({selectedFiles.length}):</p>
@@ -304,40 +326,79 @@ export default function RootLayout({ children }) {
 
   return (
     <html lang="es">
-      <body className="bg-gray-50 font-sans h-screen overflow-hidden flex">
-        <aside className="w-64 bg-[#1e2129] text-gray-300 flex flex-col shadow-xl">
-          <div className="h-16 flex items-center px-6 bg-[#181b21] border-b border-gray-700">
-            <h1 className="text-white font-bold text-lg tracking-wide">Asamblea Acotur</h1>
+      <body className="bg-gray-50 font-sans h-screen overflow-hidden flex flex-col md:flex-row">
+        
+        {/* --- HEADER MÓVIL --- */}
+        <div className="md:hidden h-16 bg-[#181b21] flex items-center justify-between px-4 text-white z-50">
+            <div className="flex items-center gap-3">
+                <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+                <h1 className="font-bold">Asamblea Acotur</h1>
+            </div>
+            <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center font-bold">
+               {(usuario?.nombre || usuario?.nombre_empresa || '?').charAt(0)}
+            </div>
+        </div>
+
+        {/* --- SIDEBAR --- */}
+        <aside 
+            className={`
+                bg-[#1e2129] text-gray-300 flex flex-col shadow-xl transition-all duration-300 ease-in-out z-40
+                ${isMobile ? 'fixed inset-y-0 left-0 w-64' : (isSidebarOpen ? 'w-64' : 'w-0 overflow-hidden')}
+                ${isMobile && !isSidebarOpen ? '-translate-x-full' : 'translate-x-0'}
+            `}
+        >
+          {/* Header Sidebar Desktop */}
+          <div className="h-16 hidden md:flex items-center px-4 bg-[#181b21] border-b border-gray-700 justify-between">
+            <h1 className={`text-white font-bold text-lg tracking-wide transition-opacity duration-200 ${!isSidebarOpen && 'opacity-0'}`}>
+                Asamblea Acotur
+            </h1>
+            {/* Botón cerrar desktop */}
+            <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="text-gray-400 hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            </button>
           </div>
-          <nav className="flex-1 py-6 px-3 space-y-2">
-            <Link href="/" className={`flex items-center px-4 py-3 rounded-md transition-colors ${isActive('/')}`}>
-              <span className="mr-3">🏛️</span> <span className="font-medium">Sala Principal</span>
+          
+          <nav className="flex-1 py-6 px-3 space-y-2 overflow-y-auto">
+            <Link href="/" className={`flex items-center px-4 py-3 rounded-md transition-colors whitespace-nowrap ${isActive('/')}`}>
+              <span className="mr-3 text-xl">🏛️</span> 
+              <span className="font-medium">Sala Principal</span>
             </Link>
-            <Link href="/orden-dia" className={`flex items-center px-4 py-3 rounded-md transition-colors ${isActive('/orden-dia')}`}>
-              <span className="mr-3">📅</span> <span className="font-medium">Orden del Día</span>
+            <Link href="/orden-dia" className={`flex items-center px-4 py-3 rounded-md transition-colors whitespace-nowrap ${isActive('/orden-dia')}`}>
+              <span className="mr-3 text-xl">📅</span> 
+              <span className="font-medium">Orden del Día</span>
             </Link>
             {isAdmin && (
               <div className="pt-6 mt-4 border-t border-gray-700">
-                <p className="px-4 text-xs font-bold text-gray-500 uppercase mb-2">Administrador</p>
-                <Link href="/usuarios" className={`flex items-center px-4 py-3 rounded-md transition-colors ${isActive('/usuarios')}`}>
-                  <span className="mr-3">⚙️</span> <span className="font-medium">Gestión Usuarios</span>
+                <p className="px-4 text-xs font-bold text-gray-500 uppercase mb-2 whitespace-nowrap">Administrador</p>
+                <Link href="/usuarios" className={`flex items-center px-4 py-3 rounded-md transition-colors whitespace-nowrap ${isActive('/usuarios')}`}>
+                  <span className="mr-3 text-xl">⚙️</span> 
+                  <span className="font-medium">Gestión Usuarios</span>
                 </Link>
-                <Link href="/historial" className={`flex items-center px-4 py-3 rounded-md transition-colors ${isActive('/historial')}`}>
-                  <span className="mr-3">📊</span> <span className="font-medium">Historial Votos</span>
+                <Link href="/historial" className={`flex items-center px-4 py-3 rounded-md transition-colors whitespace-nowrap ${isActive('/historial')}`}>
+                  <span className="mr-3 text-xl">📊</span> 
+                  <span className="font-medium">Historial Votos</span>
                 </Link>
-                <Link href="/documentos" className={`flex items-center px-4 py-3 rounded-md transition-colors ${isActive('/documentos')}`}>
-                  <span className="mr-3">📂</span> <span className="font-medium">Gestión Archivos</span>
+                <Link href="/documentos" className={`flex items-center px-4 py-3 rounded-md transition-colors whitespace-nowrap ${isActive('/documentos')}`}>
+                  <span className="mr-3 text-xl">📂</span> 
+                  <span className="font-medium">Gestión Archivos</span>
                 </Link>
               </div>
             )}
           </nav>
+
           <div className="p-4 bg-[#181b21] border-t border-gray-700">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold">
+                <div className="w-10 h-10 min-w-[2.5rem] rounded-full bg-blue-600 flex items-center justify-center text-white font-bold">
                   {(usuario?.nombre || usuario?.nombre_empresa || '?').charAt(0)}
                 </div>
-                <div className="overflow-hidden">
-                  <p className="text-sm font-semibold text-white truncate">
+                <div className={`overflow-hidden transition-all duration-300 ${!isSidebarOpen && !isMobile ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}>
+                  <p className="text-sm font-semibold text-white truncate w-32">
                     {usuario?.nombre || usuario?.nombre_empresa || 'Usuario'}
                   </p>
                   <p className="text-xs text-green-400 flex items-center gap-1">
@@ -348,20 +409,42 @@ export default function RootLayout({ children }) {
               </div>
           </div>
         </aside>
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className="h-16 bg-white shadow-sm flex items-center justify-between px-8 border-b border-gray-200">
-            <h2 className="text-xl font-bold text-blue-900">
-              {pathname === '/' && '🏛️ Sala Virtual'}
-              {pathname === '/orden-dia' && '📅 Orden del Día'} 
-              {pathname === '/usuarios' && '👥 Gestión de Usuarios'}
-              {pathname === '/historial' && '📜 Historial de Votaciones'}
-              {pathname === '/documentos' && '📂 Archivos del Sistema'}
-            </h2>
-            <button onClick={handleLogout} className="text-red-600 border border-red-200 px-4 py-1 rounded hover:bg-red-50 text-sm font-medium transition">
+
+        {/* --- OVERLAY MOBILE --- */}
+        {isMobile && isSidebarOpen && (
+            <div 
+                className="fixed inset-0 bg-black bg-opacity-50 z-30"
+                onClick={() => setIsSidebarOpen(false)}
+            ></div>
+        )}
+
+        <div className="flex-1 flex flex-col min-w-0 h-full relative">
+          
+          {/* Header Desktop (Botón Hamburguesa si el sidebar está cerrado) */}
+          <header className="h-16 bg-white shadow-sm flex items-center justify-between px-4 md:px-8 border-b border-gray-200">
+            <div className="flex items-center gap-4">
+                {!isSidebarOpen && !isMobile && (
+                    <button onClick={() => setIsSidebarOpen(true)} className="text-gray-600 hover:text-blue-900">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
+                )}
+                <h2 className="text-lg md:text-xl font-bold text-blue-900 truncate">
+                  {pathname === '/' && '🏛️ Sala Virtual'}
+                  {pathname === '/orden-dia' && '📅 Orden del Día'} 
+                  {pathname === '/usuarios' && '👥 Gestión de Usuarios'}
+                  {pathname === '/historial' && '📜 Historial de Votaciones'}
+                  {pathname === '/documentos' && '📂 Archivos del Sistema'}
+                </h2>
+            </div>
+            
+            <button onClick={handleLogout} className="text-red-600 border border-red-200 px-3 py-1 md:px-4 md:py-1 rounded hover:bg-red-50 text-xs md:text-sm font-medium transition whitespace-nowrap">
               Cerrar Sesión
             </button>
           </header>
-          <main className="flex-1 overflow-auto bg-gray-100 p-6">
+          
+          <main className="flex-1 overflow-auto bg-gray-100 p-4 md:p-6">
             {children}
           </main>
         </div>

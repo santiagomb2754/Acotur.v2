@@ -18,7 +18,7 @@ export default function LoginPage() {
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: email.trim(), password: password.trim() }),
       });
 
       const data = await res.json();
@@ -37,10 +37,9 @@ export default function LoginPage() {
   };
 
   return (
-    // CONTENEDOR PRINCIPAL: Ocupa toda la pantalla (h-screen) y todo el ancho (w-full)
     <div className="flex min-h-screen w-full bg-white overflow-hidden">
       
-      {/* IZQUIERDA */}
+      {/* IZQUIERDA: DISEÑO CORPORATIVO MEJORADO (Oculto en móvil) */}
       <div className="hidden lg:flex flex-col justify-center items-center w-[55%] bg-[#1c1f12] relative overflow-hidden">
 
         <div className="absolute inset-0 bg-gradient-to-tr from-[#3f4222] via-[#6b6f3b] to-[#8a9050] opacity-90 z-10"></div>
@@ -73,16 +72,14 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* --- DERECHA: FORMULARIO (45% del ancho en PC, 100% en Móvil) --- */}
+      {/* DERECHA: FORMULARIO */}
       <div className="flex flex-1 flex-col justify-center px-4 py-12 sm:px-6 lg:px-20 xl:px-24 bg-white relative">
-        
-        {/* Header Móvil (solo visible si la pantalla es pequeña) */}
-        <div className="lg:hidden absolute top-0 left-0 w-full p-6 bg-blue-900 text-white flex items-center gap-3">
+        <div className="lg:hidden absolute top-0 left-0 w-full p-6 bg-[#4f532a] text-white flex items-center gap-3">
            <span className="font-bold text-lg">Asamblea App</span>
         </div>
 
         <div className="mx-auto w-full max-w-sm lg:w-96">
-          <div className="mb-10">
+          <div className="mb-10 mt-10 lg:mt-0">
             <h2 className="text-3xl font-extrabold text-gray-900 tracking-tight">Iniciar Sesión</h2>
             <p className="mt-2 text-sm text-gray-500">
               Por favor ingresa tus credenciales de asambleísta.
@@ -118,7 +115,7 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm transition-all bg-gray-50 hover:bg-white"
+                  className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-[#4f532a] focus:border-[#4f532a] sm:text-sm transition-all bg-gray-50 hover:bg-white"
                   placeholder="nombre@empresa.com"
                 />
               </div>
@@ -137,7 +134,7 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm transition-all bg-gray-50 hover:bg-white"
+                  className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-[#4f532a] focus:border-[#4f532a] sm:text-sm transition-all bg-gray-50 hover:bg-white"
                   placeholder="••••••••"
                 />
               </div>
@@ -149,7 +146,7 @@ export default function LoginPage() {
                   id="remember-me"
                   name="remember-me"
                   type="checkbox"
-                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  className="h-4 w-4 text-[#4f532a] focus:ring-[#4f532a] border-gray-300 rounded"
                 />
                 <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900">
                   Recordarme
@@ -157,7 +154,7 @@ export default function LoginPage() {
               </div>
 
               <div className="text-sm">
-                <a href="#" className="font-medium text-blue-600 hover:text-blue-500">
+                <a href="#" className="font-medium text-[#4f532a] hover:text-[#6b6f3b]">
                   ¿Olvidaste tu contraseña?
                 </a>
               </div>
@@ -166,15 +163,10 @@ export default function LoginPage() {
             <div>
               <button
                 type="submit"
-              disabled={loading}
-              className={`w-full py-3 rounded-lg text-sm font-bold text-white bg-[#4f532a] hover:bg-[#6b6f3b] transition-all ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
-            >
-                {loading ? (
-                  <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                ) : 'Ingresar'}
+                disabled={loading}
+                className={`w-full py-3 rounded-lg text-sm font-bold text-white bg-[#4f532a] hover:bg-[#6b6f3b] transition-all shadow-md ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
+              >
+                {loading ? 'Verificando...' : 'Ingresar'}
               </button>
             </div>
           </form>

@@ -13,7 +13,7 @@ export default function SalaVirtual() {
     activePoll: null, 
     results: { total: 0, opciones: {} },
     userPower: 0,
-    userInfo: { es_habilitado: 1, modo_asistencia: 'Virtual' } // Nuevo objeto
+    userInfo: { es_habilitado: 1, modo_asistencia: 'Virtual' }
   });
 
   // Estados Locales Admin
@@ -26,7 +26,7 @@ export default function SalaVirtual() {
   const [pollType, setPollType] = useState('sino'); 
   const [file, setFile] = useState(null);
 
-  // Estados Locales Usuario (Votación)
+  // Estados Locales Usuario
   const [textoVoto, setTextoVoto] = useState(''); 
 
   useEffect(() => {
@@ -178,7 +178,6 @@ export default function SalaVirtual() {
     }
   };
 
-  // --- LÓGICA DE VIDEO (MODIFICADA) ---
   const getYouTubeId = (url) => {
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
     const match = url.match(regExp);
@@ -190,7 +189,6 @@ export default function SalaVirtual() {
     const isUser = user && user.rol !== 'Admin' && user.rol !== 'admin';
     const isPresencial = data.userInfo.modo_asistencia === 'Presencial';
 
-    // CONDICIÓN PRINCIPAL: Si es Usuario y es Presencial, NO MUESTRA VIDEO
     if (isUser && isPresencial) {
          return (
              <div className="absolute inset-0 bg-gray-100 flex flex-col items-center justify-center text-center p-6">
@@ -260,9 +258,7 @@ export default function SalaVirtual() {
   const isAdmin = user.rol === 'Admin' || user.rol === 'admin';
   const isEnabled = data.userInfo.es_habilitado === 1;
 
-  // --- LÓGICA DE RENDERIZADO DE VOTACIÓN (MODIFICADA) ---
   const renderPollInputs = () => {
-      // SI NO ESTÁ HABILITADO, NO VE INPUTS
       if (!isEnabled) {
           return (
               <div className="bg-gray-100 p-4 rounded-lg border border-gray-300 text-center">
@@ -322,9 +318,6 @@ export default function SalaVirtual() {
         </h3>
         {data.activePoll ? (
           <div>
-              {/* Si está inhabilitado, NO ve la pregunta real tampoco según requerimiento "ni ver las preguntas" */}
-              {/* OJO: El requerimiento dice "ni ver las preguntas que arrojen en tiempo real". 
-                  Así que si no está habilitado, ocultamos la pregunta también */}
               {isEnabled ? (
                   <>
                     <p className="font-medium text-blue-900 mb-5 bg-blue-50 p-4 rounded text-center border border-blue-100 shadow-inner text-lg">

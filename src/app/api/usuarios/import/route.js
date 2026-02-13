@@ -15,7 +15,6 @@ export async function POST(request) {
 
     // --- PASO 1: CREACIÓN / VERIFICACIÓN DE USUARIOS ---
     for (const u of usuarios) {
-      // Usamos || '' para asegurar que sean cadenas de texto vacías si no vienen
       const nombre = u['Nombre_Representante'] || u['nombre'] || '';
       const empresa = u['Nombre_Empresa'] || u['nombre_empresa'] || '';
       const nit = u['NIT'] || u['nit'] || '';
@@ -24,57 +23,82 @@ export async function POST(request) {
       const coeficiente = u['Coeficiente'] || u['coeficiente'] || 1.00;
       const rol = u['Rol'] || u['rol'] || 'User';
 
-      // --- CORRECCIÓN AQUÍ ---
-      // Validamos que exista el Email Y (al menos un Nombre O una Empresa)
-      // Si falta el email, O si faltan AMBOS nombres, entonces es un error.
       if (!email || (!nombre && !empresa)) {
         errorCount++;
-        continue; // Saltamos al siguiente registro
+        continue; 
       }
+
+      let userId = null;
 
       try {
         const [existing] = await pool.query('SELECT id FROM usuarios WHERE email = ?', [email]);
         
         if (existing.length === 0) {
-            await pool.query(
+            const [result] = await pool.query(
                 'INSERT INTO usuarios (nombre, nombre_empresa, nit, email, password, coeficiente, rol, estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                 [nombre, empresa, nit, email, password, coeficiente, rol, 'Offline']
             );
+            userId = result.insertId;
             createdCount++;
         } else {
-            // Usuario ya existe, no hacemos nada (o podrías actualizar datos aquí)
+            userId = existing[0].id;
         }
+
+        // --- NUEVA LÓGICA DE IMPORTACIÓN DE ASISTENCIA ---
+        // Si el excel trae datos de asistencia, actualizamos la tabla 'asistencia'
+        const celular = u['Celular_Contacto'] || '';
+        const modo = u['Modo'] || '';
+        const nomAsis = u['Nombre_Asistente'] || '';
+        const cedAsis = u['Cedula_Asistente'] || '';
+        const celAsis = u['Celular_Asistente_Real'] || ''; // Ojo con el nombre de columna en excel
+        const restri = u['Restricciones'] || '';
+
+        // Si hay un modo de asistencia definido (Virtual/Presencial), guardamos
+        if (userId && (modo === 'Virtual' || modo === 'Presencial')) {
+             const [asisExist] = await pool.query('SELECT id FROM asistencia WHERE usuario_id = ?', [userId]);
+             
+             if (asisExist.length > 0) {
+                 await pool.query(`
+                    UPDATE asistencia SET 
+                    celular = ?, nombre_asistente = ?, cedula_asistente = ?, 
+                    celular_asistente = ?, restricciones_alimentacion = ?, modo_asistencia = ?
+                    WHERE usuario_id = ?
+                 `, [celular, nomAsis, cedAsis, celAsis, restri, modo, userId]);
+             } else {
+                 await pool.query(`
+                    INSERT INTO asistencia (usuario_id, nombre_empresa, nit, email, celular, nombre_asistente, cedula_asistente, celular_asistente, restricciones_alimentacion, modo_asistencia)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 `, [userId, empresa, nit, email, celular, nomAsis, cedAsis, celAsis, restri, modo]);
+             }
+             // Marcar registro completado
+             await pool.query('UPDATE usuarios SET registro_completado = 1 WHERE id = ?', [userId]);
+        }
+
       } catch (dbError) {
-        console.error("Error insertando usuario:", dbError);
+        console.error("Error procesando usuario:", dbError);
         errorCount++;
       }
     }
 
     // --- PASO 2: ASIGNACIÓN DE PODERES ---
-    // (Esta parte queda igual, funciona bien)
     for (const u of usuarios) {
         const emailUsuario = u['Email'] || u['email'];
         const emailRepresentante = u['Email_Representante'] || u['email_representante'];
 
         if (emailUsuario && emailRepresentante && emailRepresentante.trim() !== '') {
             try {
-                // 1. Buscamos el ID del representante basado en su email
                 const [repData] = await pool.query('SELECT id FROM usuarios WHERE email = ?', [emailRepresentante]);
-                
                 if (repData.length > 0) {
                     const idRepresentante = repData[0].id;
-                    
-                    // 2. Actualizamos el usuario para asignarle ese representante
                     if (emailUsuario !== emailRepresentante) {
                         await pool.query('UPDATE usuarios SET id_representante = ? WHERE email = ?', [idRepresentante, emailUsuario]);
                         updatedPowersCount++;
                     }
                 }
             } catch (err) {
-                console.error(`Error asignando poder de ${emailUsuario} a ${emailRepresentante}`, err);
+                console.error(`Error asignando poder`, err);
             }
         } else if (emailUsuario) {
-            // Limpieza opcional de poderes si viene vacío en el excel
              await pool.query('UPDATE usuarios SET id_representante = NULL WHERE email = ?', [emailUsuario]);
         }
     }
