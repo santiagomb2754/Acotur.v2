@@ -1,5 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
+
+const BotonReporteFinal = dynamic(() => import('@/components/BotonReporteFinal'), { ssr: false });
 
 export default function SalaVirtual() {
   const [user, setUser] = useState(null);
@@ -13,7 +16,8 @@ export default function SalaVirtual() {
     activePoll: null, 
     results: { total: 0, opciones: {} },
     userPower: 0,
-    userInfo: { es_habilitado: 1, modo_asistencia: 'Virtual' }
+    userInfo: { es_habilitado: 1, modo_asistencia: 'Virtual' },
+    asambleaActiva: null // Nuevo estado
   });
 
   // Estados Locales Admin
@@ -25,6 +29,9 @@ export default function SalaVirtual() {
   const [pollOpciones, setPollOpciones] = useState('');
   const [pollType, setPollType] = useState('sino'); 
   const [file, setFile] = useState(null);
+
+  // Estados Reporte Final
+  const [finalReportData, setFinalReportData] = useState(null);
 
   // Estados Locales Usuario
   const [textoVoto, setTextoVoto] = useState(''); 
@@ -77,6 +84,28 @@ export default function SalaVirtual() {
     });
     alert('Link de transmisión actualizado');
     setVideoInput('');
+  };
+
+  const startAssembly = async () => {
+      if(!confirm('¿Estás seguro de INICIAR la asamblea? Esto marcará la hora de inicio oficial.')) return;
+      const res = await fetch('/api/asamblea', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'start_assembly' })
+      });
+      if (res.ok) alert('Asamblea Iniciada Correctamente');
+  };
+
+  const endAssembly = async () => {
+      if(!confirm('¿FINALIZAR la asamblea? Se cerrará el registro y se generará el informe final.')) return;
+      const res = await fetch('/api/asamblea', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'end_assembly' })
+      });
+      const json = await res.json();
+      if (json.success) {
+          setFinalReportData(json); // Guardamos datos para el PDF
+          alert('Asamblea Finalizada. Descarga el informe abajo.');
+      }
   };
 
   const uploadFile = async () => {
@@ -178,6 +207,7 @@ export default function SalaVirtual() {
     }
   };
 
+  // ... (Funciones de video y render existentes iguales) ...
   const getYouTubeId = (url) => {
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
     const match = url.match(regExp);
@@ -342,7 +372,6 @@ export default function SalaVirtual() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-20 p-4">
-      
       {/* HEADER */}
       <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-2">
          <h1 className="text-2xl font-bold text-gray-800">Sala de Asamblea</h1>
@@ -445,6 +474,37 @@ export default function SalaVirtual() {
               </div>
               
               <div className="p-5 space-y-6">
+                
+                {/* --- NUEVO PANEL DE CONTROL DE TIEMPO Y ASISTENCIA --- */}
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                    <h4 className="text-xs font-bold text-blue-800 uppercase tracking-wider mb-3">Control de Sesión</h4>
+                    
+                    {data.asambleaActiva ? (
+                        <div className="space-y-3">
+                            <div className="flex items-center gap-2 text-sm text-green-700 bg-green-100 px-3 py-2 rounded">
+                                <span className="relative flex h-3 w-3">
+                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                                  <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+                                </span>
+                                Asamblea en curso
+                            </div>
+                            <button onClick={endAssembly} className="w-full bg-red-600 text-white py-2 rounded font-bold hover:bg-red-700 shadow-md transition">
+                                Finalizar Asamblea
+                            </button>
+                        </div>
+                    ) : (
+                        <button onClick={startAssembly} className="w-full bg-green-600 text-white py-2 rounded font-bold hover:bg-green-700 shadow-md transition">
+                            Iniciar Asamblea
+                        </button>
+                    )}
+
+                    {finalReportData && (
+                        <div className="mt-3 animate-fade-in-up">
+                            <BotonReporteFinal data={finalReportData.reportData} stats={finalReportData.stats} />
+                        </div>
+                    )}
+                </div>
+
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Base Quórum</label>
                   <div className="flex mt-1 gap-2">
