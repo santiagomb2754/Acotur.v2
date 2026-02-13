@@ -48,10 +48,9 @@ export async function GET(request) {
     // 4. Poder Individual y Estado del Usuario
     let myPower = 0;
     let amIRepresented = false;
-    let myStatus = { es_habilitado: 1, modo_asistencia: 'Virtual' }; // Default
+    let myStatus = { es_habilitado: 1, modo_asistencia: 'Virtual' }; 
 
     if (userId) {
-        // Traemos datos básicos Y datos de asistencia
         const [me] = await pool.query(`
             SELECT u.coeficiente, u.id_representante, u.es_habilitado, a.modo_asistencia 
             FROM usuarios u
@@ -60,9 +59,8 @@ export async function GET(request) {
         `, [userId]);
         
         if (me.length > 0) {
-            // Guardamos el estado para enviarlo al front
             myStatus.es_habilitado = me[0].es_habilitado;
-            myStatus.modo_asistencia = me[0].modo_asistencia || 'Virtual'; // Default si no ha llenado
+            myStatus.modo_asistencia = me[0].modo_asistencia || 'Virtual';
 
             if (me[0].id_representante) {
                 myPower = 0;
@@ -81,14 +79,23 @@ export async function GET(request) {
         }
     }
 
-    // 5. Votación
+    // 5. Votación Activa
     let activePoll = null;
     let results = { total: 0, opciones: {} };
 
-    // Solo buscamos votación si el usuario está habilitado (para ahorrar recursos) o para mostrar resultados
     const [pollRows] = await pool.query('SELECT * FROM votaciones WHERE activa = 1 LIMIT 1');
     if (pollRows.length > 0) {
       activePoll = pollRows[0];
+      
+      // Lógica de compatibilidad para el tipo
+      // Si la BD no tiene columna 'tipo', lo deducimos de las opciones
+      if (!activePoll.tipo) {
+          if (activePoll.opciones === '__TEXTO_LIBRE__') activePoll.type = 'abierta';
+          else activePoll.type = 'unica'; // Por defecto
+      } else {
+          activePoll.type = activePoll.tipo; // Si existe la columna
+      }
+
       activePoll.opciones = activePoll.opciones ? activePoll.opciones.split(',') : []; 
 
       const [votes] = await pool.query('SELECT respuesta, SUM(coeficiente) as suma FROM votos WHERE votacion_id = ? GROUP BY respuesta', [activePoll.id]);
@@ -108,7 +115,7 @@ export async function GET(request) {
       results,
       userPower: myPower,
       amIRepresented,
-      userInfo: myStatus // Enviamos info crítica al front
+      userInfo: myStatus 
     });
 
   } catch (error) {
@@ -136,16 +143,15 @@ export async function POST(request) {
       }
 
       if (action === 'create_poll') {
-        const { pregunta, opciones, type } = body; // Añadido type
+        const { pregunta, opciones } = body; 
         const quorumInicio = await getCurrentQuorum(pool);
+        // Convertimos opciones a string. Si es abierta, guardamos la marca especial.
         const opcionesString = Array.isArray(opciones) ? opciones.join(',') : opciones;
-        // Nota: Asegúrate de tener la columna 'type' en tu tabla votaciones si quieres persistirlo, 
-        // o guarda el type en alguna parte. Por ahora lo tratamos genérico.
-        // Si no tienes columna type en BD, el front ya maneja la lógica de visualización basándose en opciones.
 
+        // CORRECCIÓN: Quitamos la columna 'tipo' del INSERT para evitar error 500
         const [res] = await pool.query(
-          'INSERT INTO votaciones (pregunta, opciones, activa, fecha, quorum_inicio, tipo) VALUES (?, ?, ?, NOW(), ?, ?)',
-          [pregunta, opcionesString, 1, quorumInicio, type || 'unica']
+          'INSERT INTO votaciones (pregunta, opciones, activa, fecha, quorum_inicio) VALUES (?, ?, ?, NOW(), ?)',
+          [pregunta, opcionesString, 1, quorumInicio]
         );
         return NextResponse.json({ success: true, id: res.insertId });
       }
@@ -169,7 +175,6 @@ export async function POST(request) {
         
         if (miData.length === 0) return NextResponse.json({ error: 'Usuario no encontrado' });
 
-        // >>> NUEVO BLOQUEO: Usuario Inactivo <<<
         if (miData[0].es_habilitado === 0) {
              return NextResponse.json({ error: 'Usuario inhabilitado para votar.' });
         }

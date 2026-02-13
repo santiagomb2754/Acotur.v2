@@ -1,13 +1,12 @@
 import React from 'react';
 import { Page, Text, View, Document, StyleSheet } from '@react-pdf/renderer';
 
-// Estilos "CSS" para el PDF
 const styles = StyleSheet.create({
   page: {
-    padding: 40,
+    padding: 30,
     backgroundColor: '#ffffff',
     fontFamily: 'Helvetica',
-    fontSize: 10,
+    fontSize: 9, // Letra un poco más pequeña para que quepa todo
     color: '#333',
   },
   header: {
@@ -20,255 +19,169 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: 'bold',
     color: '#1e3a8a',
     textTransform: 'uppercase',
   },
-  date: {
-    fontSize: 10,
-    color: '#6b7280',
-  },
-  summary: {
-    marginBottom: 30,
-    padding: 10,
-    backgroundColor: '#f3f4f6',
-    borderRadius: 4,
-  },
   voteSection: {
-    marginBottom: 30, // Un poco más de espacio entre votaciones
-    break: 'avoid', 
+    marginBottom: 25,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+    paddingBottom: 20,
+    break: 'avoid', // Intenta no partir la sección entre páginas
   },
   voteTitle: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: 'bold',
-    marginBottom: 5,
+    marginBottom: 8,
     color: '#111827',
+    backgroundColor: '#f3f4f6',
+    padding: 5,
   },
   metaData: {
     flexDirection: 'row',
-    marginBottom: 8,
-    fontSize: 9,
+    marginBottom: 10,
+    fontSize: 8,
     color: '#555',
+    gap: 15,
   },
-  metaItem: {
-    marginRight: 15,
-  },
-  // --- ESTILOS DE TABLAS ---
+  // --- TABLAS ---
   table: {
     display: 'table',
-    width: 'auto',
+    width: '100%', // Ancho total
     borderStyle: 'solid',
     borderWidth: 1,
     borderColor: '#e5e7eb',
-    borderRightWidth: 0,
-    borderBottomWidth: 0,
     marginBottom: 10,
   },
   tableRow: {
-    margin: 'auto',
     flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e5e7eb',
+    minHeight: 18, // Altura mínima de fila
+    alignItems: 'center',
   },
   tableHeader: {
     backgroundColor: '#eff6ff',
     fontWeight: 'bold',
   },
   tableCol: {
-    borderStyle: 'solid',
-    borderWidth: 1,
-    borderLeftWidth: 0,
-    borderTopWidth: 0,
-    borderColor: '#e5e7eb',
-    padding: 6,
+    padding: 4,
+    borderRightWidth: 1,
+    borderRightColor: '#e5e7eb',
+  },
+  lastCol: {
+    borderRightWidth: 0,
   },
   
-  // Columnas Tabla Resumen
-  colRespuesta: { width: '50%' },
-  colVotos: { width: '25%', textAlign: 'center' },
-  colPorc: { width: '25%', textAlign: 'right' },
+  // Anchos Específicos para Resumen
+  colRes1: { width: '60%' },
+  colRes2: { width: '20%', textAlign: 'center' },
+  colRes3: { width: '20%', textAlign: 'right' },
 
-  // --- NUEVAS COLUMNAS PARA EL DETALLE INDIVIDUAL ---
-  colDetalleUsuario: { width: '30%', fontSize: 8 },
-  colDetalleEmpresa: { width: '30%', fontSize: 8 },
-  colDetalleVoto: { width: '25%', fontSize: 8, textAlign: 'center' },
-  colDetalleCoef: { width: '15%', fontSize: 8, textAlign: 'right' },
+  // Anchos Específicos para Detalle (Deben sumar 100%)
+  colDet1: { width: '35%' }, // Nombre
+  colDet2: { width: '35%' }, // Empresa
+  colDet3: { width: '15%', textAlign: 'center' }, // Voto
+  colDet4: { width: '15%', textAlign: 'right' }, // Coef
 
   textBold: { fontWeight: 'bold' },
-  winnerRow: { backgroundColor: '#ecfdf5' },
-  
-  // Separador de secciones dentro de la misma votación
-  divider: {
-    marginTop: 10,
-    marginBottom: 5,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
   auditTitle: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: 'bold',
-    color: '#666',
     marginTop: 10,
     marginBottom: 5,
-    textTransform: 'uppercase',
-  },
-
-  footer: {
-    position: 'absolute',
-    bottom: 30,
-    left: 40,
-    right: 40,
-    textAlign: 'center',
-    color: '#9ca3af',
-    fontSize: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
-    paddingTop: 10,
+    color: '#4b5563',
+    textDecoration: 'underline',
   }
 });
 
 const ReportePDF = ({ historial }) => {
-  const fechaReporte = new Date().toLocaleDateString('es-CO', {
-    year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
-  });
+  const fechaReporte = new Date().toLocaleDateString('es-CO');
 
   return (
     <Document>
       <Page size="A4" style={styles.page}>
         
-        {/* Encabezado */}
+        {/* Encabezado General */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.title}>Informe de Votaciones</Text>
-            <Text style={{fontSize: 10, color: '#666', marginTop: 4}}>Resultados Oficiales y Auditoría</Text>
+            <Text style={styles.title}>Acta de Votación Acotur</Text>
+            <Text style={{fontSize: 8, color: '#666'}}>Informe generado automáticamente</Text>
           </View>
-          <View>
-            <Text style={styles.date}>{fechaReporte}</Text>
-          </View>
+          <Text style={{fontSize: 8}}>{fechaReporte}</Text>
         </View>
 
-        {/* Resumen */}
-        <View style={styles.summary}>
-          <Text style={{fontWeight: 'bold'}}>Resumen General</Text>
-          <Text>Total de Decisiones Tomadas: {historial.length}</Text>
-        </View>
-
-        {/* Listado de Votaciones */}
+        {/* Iteramos sobre cada votación (puede ser 1 o muchas) */}
         {historial.map((item, index) => {
-           // Calcular ganador
            let maxVal = -1;
            let winner = '';
-           Object.entries(item.resultados).forEach(([op, val]) => {
+           Object.entries(item.resultados || {}).forEach(([op, val]) => {
                if(val > maxVal) { maxVal = val; winner = op; }
            });
 
            return (
             <View key={item.id} style={styles.voteSection} wrap={false}>
-              <Text style={styles.voteTitle}>{index + 1}. {item.pregunta}</Text>
+              <Text style={styles.voteTitle}>Pregunta {index + 1}: {item.pregunta}</Text>
               
               <View style={styles.metaData}>
-                <Text style={styles.metaItem}>Quórum Inicio: {parseFloat(item.quorum_inicio || 0).toFixed(2)}%</Text>
-                <Text style={styles.metaItem}>|</Text>
-                <Text style={styles.metaItem}>Quórum Cierre: {parseFloat(item.quorum_fin || 0).toFixed(2)}%</Text>
-                <Text style={styles.metaItem}>|</Text>
-                <Text style={styles.metaItem}>ID: #{item.id}</Text>
+                <Text>Quórum Inicio: {parseFloat(item.quorum_inicio || 0).toFixed(2)}%</Text>
+                <Text>Quórum Cierre: {parseFloat(item.quorum_fin || 0).toFixed(2)}%</Text>
+                <Text>ID: {item.id}</Text>
               </View>
 
-              {/* === TABLA 1: RESUMEN DE RESULTADOS === */}
-              <Text style={styles.auditTitle}>Resultados Consolidados</Text>
+              {/* TABLA RESUMEN */}
+              <Text style={{fontSize: 8, marginBottom: 2, fontWeight: 'bold'}}>Resultados Consolidados:</Text>
               <View style={styles.table}>
                 <View style={[styles.tableRow, styles.tableHeader]}>
-                  <View style={[styles.tableCol, styles.colRespuesta]}>
-                    <Text style={styles.textBold}>Respuesta</Text>
-                  </View>
-                  <View style={[styles.tableCol, styles.colVotos]}>
-                    <Text style={styles.textBold}>Votos (Coef)</Text>
-                  </View>
-                  <View style={[styles.tableCol, styles.colPorc]}>
-                    <Text style={styles.textBold}>% Total</Text>
-                  </View>
+                  <View style={[styles.tableCol, styles.colRes1]}><Text style={styles.textBold}>Opción</Text></View>
+                  <View style={[styles.tableCol, styles.colRes2]}><Text style={styles.textBold}>Votos</Text></View>
+                  <View style={[styles.tableCol, styles.colRes3, styles.lastCol]}><Text style={styles.textBold}>%</Text></View>
                 </View>
-
-                {Object.entries(item.resultados).map(([opcion, valor]) => {
-                   const porcentaje = item.total > 0 ? (valor / item.total) * 100 : 0;
-                   const isWinner = opcion === winner && item.total > 0;
-                   return (
-                    <View key={opcion} style={[styles.tableRow, isWinner ? styles.winnerRow : {}]}>
-                      <View style={[styles.tableCol, styles.colRespuesta]}>
-                        <Text style={{fontFamily: isWinner ? 'Helvetica-Bold' : 'Helvetica'}}>
-                          {opcion} {isWinner ? '(Ganador)' : ''}
-                        </Text>
-                      </View>
-                      <View style={[styles.tableCol, styles.colVotos]}>
-                        <Text>{valor.toFixed(2)}</Text>
-                      </View>
-                      <View style={[styles.tableCol, styles.colPorc]}>
-                        <Text>{porcentaje.toFixed(2)}%</Text>
-                      </View>
-                    </View>
-                   );
-                })}
-
-                 <View style={[styles.tableRow, {backgroundColor: '#f9fafb'}]}>
-                    <View style={[styles.tableCol, styles.colRespuesta]}>
-                      <Text style={{fontWeight: 'bold', textAlign: 'right', paddingRight: 5}}>TOTAL</Text>
-                    </View>
-                    <View style={[styles.tableCol, styles.colVotos]}>
-                      <Text style={{fontWeight: 'bold'}}>{item.total.toFixed(2)}</Text>
-                    </View>
-                    <View style={[styles.tableCol, styles.colPorc]}>
-                      <Text style={{fontWeight: 'bold'}}>100%</Text>
-                    </View>
-                  </View>
-              </View>
-
-              {/* === TABLA 2: DETALLE INDIVIDUAL (AUDITORÍA) === */}
-              {item.detalles && item.detalles.length > 0 && (
-                <View>
-                   <Text style={styles.auditTitle}>Auditoría de Votos (Detalle Individual)</Text>
-                   <View style={styles.table}>
-                      {/* Cabecera Detalle */}
-                      <View style={[styles.tableRow, { backgroundColor: '#f3f4f6' }]}>
-                          <View style={[styles.tableCol, styles.colDetalleUsuario]}>
-                              <Text style={{fontWeight: 'bold', fontSize: 8}}>Usuario / Representante</Text>
-                          </View>
-                          <View style={[styles.tableCol, styles.colDetalleEmpresa]}>
-                              <Text style={{fontWeight: 'bold', fontSize: 8}}>Empresa</Text>
-                          </View>
-                          <View style={[styles.tableCol, styles.colDetalleVoto]}>
-                              <Text style={{fontWeight: 'bold', fontSize: 8}}>Voto Emitido</Text>
-                          </View>
-                          <View style={[styles.tableCol, styles.colDetalleCoef]}>
-                              <Text style={{fontWeight: 'bold', fontSize: 8}}>Coef.</Text>
-                          </View>
-                      </View>
-
-                      {/* Filas Detalle */}
-                      {item.detalles.map((voto, idx) => (
-                        <View key={idx} style={styles.tableRow}>
-                            <View style={[styles.tableCol, styles.colDetalleUsuario]}>
-                                <Text>{voto.nombre || 'Anonimo'}</Text>
+                {Object.entries(item.resultados || {}).map(([op, val]) => {
+                    const pct = item.total > 0 ? (val / item.total) * 100 : 0;
+                    return (
+                        <View key={op} style={styles.tableRow}>
+                            <View style={[styles.tableCol, styles.colRes1]}>
+                                <Text>{op} {op === winner ? '(Ganador)' : ''}</Text>
                             </View>
-                            <View style={[styles.tableCol, styles.colDetalleEmpresa]}>
-                                <Text>{voto.nombre_empresa || '-'}</Text>
+                            <View style={[styles.tableCol, styles.colRes2]}>
+                                <Text>{val.toFixed(2)}</Text>
                             </View>
-                            <View style={[styles.tableCol, styles.colDetalleVoto]}>
-                                <Text>{voto.respuesta}</Text>
-                            </View>
-                            <View style={[styles.tableCol, styles.colDetalleCoef]}>
-                                <Text>{parseFloat(voto.coeficiente).toFixed(3)}</Text>
+                            <View style={[styles.tableCol, styles.colRes3, styles.lastCol]}>
+                                <Text>{pct.toFixed(2)}%</Text>
                             </View>
                         </View>
-                      ))}
-                   </View>
-                </View>
-              )}
+                    );
+                })}
+              </View>
+
+              {/* TABLA DETALLE */}
+              <Text style={styles.auditTitle}>Auditoría Individual:</Text>
+              <View style={styles.table}>
+                 <View style={[styles.tableRow, styles.tableHeader]}>
+                    <View style={[styles.tableCol, styles.colDet1]}><Text style={styles.textBold}>Usuario</Text></View>
+                    <View style={[styles.tableCol, styles.colDet2]}><Text style={styles.textBold}>Empresa</Text></View>
+                    <View style={[styles.tableCol, styles.colDet3]}><Text style={styles.textBold}>Voto</Text></View>
+                    <View style={[styles.tableCol, styles.colDet4, styles.lastCol]}><Text style={styles.textBold}>Coef.</Text></View>
+                 </View>
+                 {item.detalles && item.detalles.map((d, i) => (
+                     <View key={i} style={styles.tableRow}>
+                        <View style={[styles.tableCol, styles.colDet1]}><Text>{d.nombre || 'Anonimo'}</Text></View>
+                        <View style={[styles.tableCol, styles.colDet2]}><Text>{d.nombre_empresa || '-'}</Text></View>
+                        <View style={[styles.tableCol, styles.colDet3]}><Text>{d.respuesta}</Text></View>
+                        <View style={[styles.tableCol, styles.colDet4, styles.lastCol]}><Text>{parseFloat(d.coeficiente).toFixed(2)}</Text></View>
+                     </View>
+                 ))}
+              </View>
             </View>
            );
         })}
-
-        <Text style={styles.footer} render={({ pageNumber, totalPages }) => (
-          `Página ${pageNumber} de ${totalPages} - Sistema de Votaciones Acotur`
-        )} fixed />
+        
+        <Text style={{position:'absolute', bottom: 20, left:0, right:0, textAlign:'center', fontSize:8, color:'#999'}}>
+            Sistema de Votación Acotur - Página generada el {fechaReporte}
+        </Text>
       </Page>
     </Document>
   );
