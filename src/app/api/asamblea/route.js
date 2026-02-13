@@ -27,11 +27,14 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
 
+    // 1. Configuración
     const [configRows] = await pool.query('SELECT * FROM configuracion WHERE id = 1');
     const config = configRows[0] || { quorum_base: 100, video_url: '' };
 
+    // 2. Documentos
     const [docs] = await pool.query('SELECT * FROM documentos ORDER BY fecha DESC');
 
+    // 3. Quórum Global (Excluyendo Admins)
     const [quorumResult] = await pool.query(`
       SELECT SUM(u.coeficiente) as total 
       FROM usuarios u
@@ -44,12 +47,14 @@ export async function GET(request) {
     const base = parseFloat(config.quorum_base) || 100;
     const quorumPorcentaje = base > 0 ? (totalPresente / base) * 100 : 0;
 
+    // 4. Estado de Asamblea
     let asambleaActiva = null;
     try {
         const [activeRows] = await pool.query("SELECT * FROM control_asamblea WHERE activa = 1 LIMIT 1");
         if (activeRows.length > 0) asambleaActiva = activeRows[0];
     } catch (e) {}
 
+    // 5. Poder Individual
     let myPower = 0;
     let amIRepresented = false;
     let myStatus = { es_habilitado: 1, modo_asistencia: 'Virtual' }; 
@@ -83,6 +88,7 @@ export async function GET(request) {
         }
     }
 
+    // 6. Votación Activa
     let activePoll = null;
     let results = { total: 0, opciones: {} };
 
@@ -145,13 +151,16 @@ export async function POST(request) {
 
       // --- LÓGICA DE CIERRE ESTRICTA ---
       if (action === 'end_assembly') {
+          // 1. Hora de Cierre Oficial (Foto Instantánea)
           const fechaCierre = new Date(); 
           
           await pool.query("UPDATE control_asamblea SET activa = 0, fecha_fin = NOW() WHERE activa = 1");
           
+          // 2. Traer Quorum Base Real
           const [configRows] = await pool.query('SELECT quorum_base FROM configuracion WHERE id = 1');
           const baseQuorum = configRows.length > 0 ? parseFloat(configRows[0].quorum_base) : 100;
 
+          // 3. Traer usuarios (FILTRANDO ADMINS)
           const [usuarios] = await pool.query(`
               SELECT u.nombre, u.nombre_empresa, u.coeficiente, u.estado, u.ultimo_login, u.id_representante,
                      a.modo_asistencia, a.celular, rep.nombre as nombre_representante_legal
@@ -171,7 +180,8 @@ export async function POST(request) {
           const reporteUsuarios = usuarios.map(u => {
               const coef = parseFloat(u.coeficiente || 0);
               
-              // Verificamos presencia estricta
+              // --- CORRECCIÓN FINAL: PRESENCIA ESTRICTA ---
+              // Solo cuenta si está 'Online' en este milisegundo.
               const isPresente = u.estado === 'Online';
               
               let horaInicioStr = '-';
@@ -181,16 +191,22 @@ export async function POST(request) {
                   totalCoeficientePresente += coef;
                   totalPresentes++;
                   
+                  // Hora Inicio: Su último login registrado
                   horaInicioStr = u.ultimo_login ? new Date(u.ultimo_login).toLocaleTimeString('es-CO') : 'Manual';
+                  // Hora Fin: La hora actual del cierre
                   horaFinStr = fechaCierre.toLocaleTimeString('es-CO');
 
                   if (u.id_representante) totalPoderes++;
                   
-                  // --- CORRECCIÓN AQUÍ: Solo sumamos al modo si está PRESENTE ---
-                  if (u.modo_asistencia === 'Virtual') asistentesVirtual++;
-                  else if (u.modo_asistencia === 'Presencial') asistentesPresencial++;
-                  else asistentesVirtual++; // Default
+                  // CONTADORES PARA RESUMEN (Solo si está presente)
+                  if (u.modo_asistencia === 'Presencial') {
+                      asistentesPresencial++;
+                  } else {
+                      // Si dice 'Virtual' o 'No definido' (pero está online), cuenta como Virtual
+                      asistentesVirtual++; 
+                  }
               } else {
+                  // Si está Offline, ignoramos para el resumen y mostramos solo su último acceso si fue hoy
                   if (u.ultimo_login) {
                       const loginDate = new Date(u.ultimo_login);
                       const hoy = new Date();
@@ -213,6 +229,7 @@ export async function POST(request) {
               };
           });
 
+          // Calculamos porcentaje sobre la BASE CONFIGURADA con los que realmente están ONLINE
           const porcentajeQuorum = (totalCoeficientePresente / baseQuorum) * 100;
 
           const stats = {
@@ -221,7 +238,7 @@ export async function POST(request) {
               total_coeficiente_presente: totalCoeficientePresente.toFixed(2),
               porcentaje_asistencia: porcentajeQuorum.toFixed(2),
               total_presentes_fisicos: totalPresentes,
-              virtual: asistentesVirtual,
+              virtual: asistentesVirtual, 
               presencial: asistentesPresencial,
               poderes: totalPoderes
           };
@@ -229,6 +246,7 @@ export async function POST(request) {
           return NextResponse.json({ success: true, reportData: reporteUsuarios, stats });
       }
 
+      // --- OTROS ACTIONS (Sin cambios) ---
       if (action === 'update_presence') {
          const { userId, estado } = body;
          await pool.query('UPDATE usuarios SET estado = ?, ultimo_login = NOW() WHERE id = ?', [estado, userId]);
