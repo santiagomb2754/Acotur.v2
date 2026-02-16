@@ -161,9 +161,19 @@ export default function UsuariosPage() {
   };
 
   const handleExport = () => {
-    // AQUÍ ESTÁ LA MEJORA: Exportamos todos los campos del formulario
     const dataToExport = usuarios.map(u => {
         const representante = usuarios.find(r => r.id === u.id_representante);
+        
+        // --- LÓGICA DE LINK PDF ---
+        // Si hay archivo, construimos la URL completa. Si hay varios, los separamos por coma.
+        let linksPoder = '';
+        if (u.archivos_poder) {
+            linksPoder = u.archivos_poder.split(',').map(path => {
+                if (path.startsWith('http')) return path; // Ya es absoluto
+                return `https://acotur.ristra.co${path.startsWith('/') ? '' : '/'}${path}`;
+            }).join(',\n');
+        }
+
         return {
             Nombre_Representante: u.nombre,
             Nombre_Empresa: u.nombre_empresa || '',
@@ -175,12 +185,13 @@ export default function UsuariosPage() {
             Email_Representante: representante ? representante.email : '',
             Estado_Voto: u.es_habilitado ? 'Activo' : 'Inactivo',
             Modo: u.modo_asistencia || 'Pendiente',
-            // --- NUEVOS CAMPOS DEL EXCEL ---
             Celular_Contacto: u.contacto_celular || '',
             Nombre_Asistente: u.nombre_asistente || '',
             Cedula_Asistente: u.cedula_asistente || '',
             Celular_Asistente: u.contacto_asistente || '',
-            Restricciones: u.restricciones_alimentacion || ''
+            Restricciones: u.restricciones_alimentacion || '',
+            // --- NUEVA COLUMNA ---
+            Link_Poderes: linksPoder
         };
     });
     const ws = XLSX.utils.json_to_sheet(dataToExport);
@@ -399,7 +410,7 @@ export default function UsuariosPage() {
         </table>
       </div>
 
-      {/* MODAL EDITAR / CREAR (SIN CAMBIOS VISUALES) */}
+      {/* MODAL EDITAR / CREAR */}
       {showModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 backdrop-blur-sm">
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
@@ -473,9 +484,7 @@ export default function UsuariosPage() {
                           <option value="Virtual">Virtual (Con Video)</option>
                           <option value="Presencial">Presencial (Sin Video)</option>
                       </select>
-                      <p className="text-[10px] text-gray-500 mt-1">
-                          "Sin Definir" obliga al usuario a llenar el formulario.
-                      </p>
+                      <p className="text-[10px] text-gray-500 mt-1">Cambiar esto afecta lo que el usuario ve en pantalla.</p>
                   </div>
               </div>
 
@@ -490,7 +499,7 @@ export default function UsuariosPage() {
         </div>
       )}
 
-      {/* MODAL PERFIL USUARIO (SIN CAMBIOS VISUALES) */}
+      {/* MODAL PERFIL USUARIO */}
       {showProfileModal && selectedProfile && (
            <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 backdrop-blur-sm">
                <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">

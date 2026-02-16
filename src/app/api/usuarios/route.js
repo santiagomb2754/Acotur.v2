@@ -4,7 +4,7 @@ import { pool } from '@/lib/db';
 // GET: Obtener todos los usuarios CON datos completos de asistencia
 export async function GET() {
   try {
-    // MODIFICADO: Ahora traemos campos específicos de la tabla asistencia usando alias 'a'
+    // MODIFICADO: Agregamos 'a.archivos_poder' a la selección
     const [rows] = await pool.query(`
         SELECT 
             u.*, 
@@ -13,7 +13,8 @@ export async function GET() {
             a.cedula_asistente,
             a.celular_asistente as contacto_asistente,
             a.restricciones_alimentacion,
-            a.modo_asistencia 
+            a.modo_asistencia,
+            a.archivos_poder 
         FROM usuarios u 
         LEFT JOIN asistencia a ON u.id = a.usuario_id 
         ORDER BY u.id ASC
@@ -81,7 +82,7 @@ export async function PUT(request) {
 
     const representanteFinal = id_representante ? id_representante : null;
 
-    // 1. Actualizar datos básicos en la tabla USUARIOS
+    // 1. Actualizar datos básicos
     let query = 'UPDATE usuarios SET nombre = ?, nombre_empresa = ?, nit = ?, email = ?, coeficiente = ?, rol = ?, id_representante = ?, es_habilitado = ?';
     const params = [nombre || '', nombre_empresa || '', nit, email, coeficiente, rol, representanteFinal, es_habilitado];
 
