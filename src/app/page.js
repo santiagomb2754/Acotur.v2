@@ -17,7 +17,7 @@ export default function SalaVirtual() {
     results: { total: 0, opciones: {} },
     userPower: 0,
     userInfo: { es_habilitado: 1, modo_asistencia: 'Virtual' },
-    asambleaActiva: null // Nuevo estado
+    asambleaActiva: null 
   });
 
   // Estados Locales Admin
@@ -103,7 +103,7 @@ export default function SalaVirtual() {
       });
       const json = await res.json();
       if (json.success) {
-          setFinalReportData(json); // Guardamos datos para el PDF
+          setFinalReportData(json); 
           alert('Asamblea Finalizada. Descarga el informe abajo.');
       }
   };
@@ -207,7 +207,6 @@ export default function SalaVirtual() {
     }
   };
 
-  // ... (Funciones de video y render existentes iguales) ...
   const getYouTubeId = (url) => {
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
     const match = url.match(regExp);
@@ -224,7 +223,7 @@ export default function SalaVirtual() {
              <div className="absolute inset-0 bg-gray-100 flex flex-col items-center justify-center text-center p-6">
                  <div className="text-6xl mb-4">📍</div>
                  <h3 className="text-2xl font-bold text-gray-800 mb-2">Asistencia Presencial</h3>
-                 <p className="text-gray-600 max-w-md">Has registrado tu asistencia como presencial. Por favor presta atención a la pantalla principal del auditorio.</p>
+                 <p className="text-gray-600 max-w-md text-sm md:text-base">Has registrado tu asistencia como presencial. Por favor presta atención a la pantalla principal del auditorio.</p>
              </div>
          );
     }
@@ -232,9 +231,9 @@ export default function SalaVirtual() {
     if (!url) {
         return (
             <div className="text-center p-10">
-                <div className="mb-4 text-6xl">🏛️</div>
-                <p className="text-white text-lg font-medium">Asamblea Virtual</p>
-                <p className="text-gray-500 text-sm">Esperando inicio de transmisión...</p>
+                <div className="mb-4 text-4xl md:text-6xl">🏛️</div>
+                <p className="text-white text-base md:text-lg font-medium">Asamblea Virtual</p>
+                <p className="text-gray-500 text-xs md:text-sm">Esperando inicio de transmisión...</p>
             </div>
         );
     }
@@ -259,23 +258,23 @@ export default function SalaVirtual() {
     if (isZoom || isMeet) {
         return (
             <div className="absolute inset-0 bg-zinc-900 flex flex-col items-center justify-center text-white p-6 text-center">
-                <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-4 text-3xl shadow-lg ${isZoom ? 'bg-blue-500' : 'bg-green-500'}`}>
+                <div className={`w-14 h-14 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-4 text-2xl md:text-3xl shadow-lg ${isZoom ? 'bg-blue-500' : 'bg-green-500'}`}>
                     {isZoom ? '📷' : '📞'}
                 </div>
-                <h3 className="text-xl font-bold mb-2">
+                <h3 className="text-lg md:text-xl font-bold mb-2">
                     {isZoom ? 'Reunión vía Zoom' : 'Reunión vía Google Meet'}
                 </h3>
-                <p className="text-gray-400 text-sm mb-6 max-w-sm">
+                <p className="text-gray-400 text-xs md:text-sm mb-6 max-w-sm">
                     La asamblea se está transmitiendo en vivo mediante una sala segura. Haz clic abajo para ingresar.
                 </p>
                 <a 
                     href={url} 
                     target="_blank" 
                     rel="noopener noreferrer"
-                    className={`px-8 py-3 rounded-full font-bold shadow-lg transform transition hover:scale-105 flex items-center gap-2 ${isZoom ? 'bg-blue-600 hover:bg-blue-700' : 'bg-green-600 hover:bg-green-700'}`}
+                    className={`px-6 py-2 md:px-8 md:py-3 rounded-full font-bold shadow-lg transform transition hover:scale-105 flex items-center gap-2 text-sm md:text-base ${isZoom ? 'bg-blue-600 hover:bg-blue-700' : 'bg-green-600 hover:bg-green-700'}`}
                 >
                     <span>Unirse a la Reunión</span>
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 md:h-5 md:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
                 </a>
             </div>
         );
@@ -374,7 +373,7 @@ export default function SalaVirtual() {
     <div className="max-w-7xl mx-auto space-y-6 pb-20 p-4">
       {/* HEADER */}
       <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-2">
-         <h1 className="text-2xl font-bold text-gray-800">Sala de Asamblea</h1>
+         <h1 className="text-xl md:text-2xl font-bold text-gray-800">Sala de Asamblea</h1>
          {!isAdmin && user && (
              <div className="text-right">
                  <p className="text-sm font-bold text-gray-700">{user.nombre || user.nombre_empresa}</p>
@@ -399,7 +398,7 @@ export default function SalaVirtual() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-gradient-to-br from-blue-800 to-blue-900 text-white rounded-xl p-6 shadow-lg text-center flex flex-col justify-center relative overflow-hidden">
               <h3 className="text-sm font-medium opacity-80 mb-1 relative z-10 uppercase tracking-wider">Quórum Presente</h3>
-              <div className="text-5xl font-bold mb-2 relative z-10 tracking-tight">{data.quorum}%</div>
+              <div className="text-4xl md:text-5xl font-bold mb-2 relative z-10 tracking-tight">{data.quorum}%</div>
               <p className="text-xs opacity-60 relative z-10">Calculado sobre base {data.base}</p>
             </div>
             

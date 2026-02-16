@@ -246,22 +246,22 @@ export default function RootLayout({ children }) {
                              </div>
                           </div>
 
-                          {/* SECCION 3 */}
+                          {/* SECCION 3 - AJUSTADO RESPONSIVE */}
                           <div>
                               <label className="block text-sm font-bold text-slate-700 uppercase mb-3 text-center tracking-wider">¿Cómo asistirás a la asamblea? <span className="text-red-500">*</span></label>
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                  <label className={`relative flex flex-col items-center p-6 border-2 rounded-xl cursor-pointer transition-all duration-300 hover:shadow-lg ${selectedMode === 'Virtual' ? 'border-[#4f532a] bg-[#f7f8f0] shadow-md transform scale-[1.02]' : 'border-gray-200 bg-white hover:border-[#9ba17b]'}`}>
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                                  <label className={`relative flex flex-col items-center p-4 md:p-6 border-2 rounded-xl cursor-pointer transition-all duration-300 hover:shadow-lg ${selectedMode === 'Virtual' ? 'border-[#4f532a] bg-[#f7f8f0] shadow-md transform scale-[1.02]' : 'border-gray-200 bg-white hover:border-[#9ba17b]'}`}>
                                       <input type="radio" name="modo_asistencia" value="Virtual" className="sr-only" required onChange={() => setSelectedMode('Virtual')} />
-                                      <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 text-2xl ${selectedMode === 'Virtual' ? 'bg-[#4f532a] text-white' : 'bg-gray-100 text-gray-400'}`}>💻</div>
-                                      <span className={`text-lg font-bold ${selectedMode === 'Virtual' ? 'text-[#3a3d1e]' : 'text-gray-600'}`}>Asistencia Virtual</span>
-                                      <span className="text-xs text-gray-500 mt-1 text-center">Ingreso a la plataforma con video y voto en tiempo real.</span>
+                                      <div className={`w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center mb-2 md:mb-3 text-xl md:text-2xl ${selectedMode === 'Virtual' ? 'bg-[#4f532a] text-white' : 'bg-gray-100 text-gray-400'}`}>💻</div>
+                                      <span className={`text-base md:text-lg font-bold text-center ${selectedMode === 'Virtual' ? 'text-[#3a3d1e]' : 'text-gray-600'}`}>Asistencia Virtual</span>
+                                      <span className="text-[10px] md:text-xs text-gray-500 mt-1 text-center leading-tight">Ingreso a la plataforma con video y voto en tiempo real.</span>
                                   </label>
 
-                                  <label className={`relative flex flex-col items-center p-6 border-2 rounded-xl cursor-pointer transition-all duration-300 hover:shadow-lg ${selectedMode === 'Presencial' ? 'border-orange-500 bg-orange-50 shadow-md transform scale-[1.02]' : 'border-gray-200 bg-white hover:border-orange-300'}`}>
+                                  <label className={`relative flex flex-col items-center p-4 md:p-6 border-2 rounded-xl cursor-pointer transition-all duration-300 hover:shadow-lg ${selectedMode === 'Presencial' ? 'border-orange-500 bg-orange-50 shadow-md transform scale-[1.02]' : 'border-gray-200 bg-white hover:border-orange-300'}`}>
                                       <input type="radio" name="modo_asistencia" value="Presencial" className="sr-only" required onChange={() => setSelectedMode('Presencial')} />
-                                      <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 text-2xl ${selectedMode === 'Presencial' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-400'}`}>📍</div>
-                                      <span className={`text-lg font-bold ${selectedMode === 'Presencial' ? 'text-orange-900' : 'text-gray-600'}`}>Asistencia Presencial</span>
-                                      <span className="text-xs text-gray-500 mt-1 text-center">Participación física en el auditorio.</span>
+                                      <div className={`w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center mb-2 md:mb-3 text-xl md:text-2xl ${selectedMode === 'Presencial' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-400'}`}>📍</div>
+                                      <span className={`text-base md:text-lg font-bold text-center ${selectedMode === 'Presencial' ? 'text-orange-900' : 'text-gray-600'}`}>Asistencia Presencial</span>
+                                      <span className="text-[10px] md:text-xs text-gray-500 mt-1 text-center leading-tight">Participación física en el auditorio.</span>
                                   </label>
                               </div>
                           </div>
@@ -328,26 +328,26 @@ export default function RootLayout({ children }) {
     <html lang="es">
       <body className="bg-gray-50 font-sans h-screen overflow-hidden flex flex-col md:flex-row">
         
-        {/* --- HEADER MÓVIL --- */}
-        <div className="md:hidden h-16 bg-[#181b21] flex items-center justify-between px-4 text-white z-50">
+        {/* --- HEADER MÓVIL (FIXED PARA QUE NO SE MUEVA) --- */}
+        <div className="md:hidden h-16 bg-[#181b21] flex items-center justify-between px-4 text-white z-50 fixed w-full top-0 left-0 shadow-md">
             <div className="flex items-center gap-3">
                 <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2">
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
                 </button>
-                <h1 className="font-bold">Asamblea Acotur</h1>
+                <h1 className="font-bold text-lg">Asamblea Acotur</h1>
             </div>
-            <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center font-bold text-sm">
                {(usuario?.nombre || usuario?.nombre_empresa || '?').charAt(0)}
             </div>
         </div>
 
-        {/* --- SIDEBAR --- */}
+        {/* --- SIDEBAR (AJUSTADO PARA NO SER TAPADO POR HEADER) --- */}
         <aside 
             className={`
                 bg-[#1e2129] text-gray-300 flex flex-col shadow-xl transition-all duration-300 ease-in-out z-40
-                ${isMobile ? 'fixed inset-y-0 left-0 w-64' : (isSidebarOpen ? 'w-64' : 'w-0 overflow-hidden')}
+                ${isMobile ? 'fixed inset-y-0 left-0 w-64 mt-16' : (isSidebarOpen ? 'w-64' : 'w-0 overflow-hidden')}
                 ${isMobile && !isSidebarOpen ? '-translate-x-full' : 'translate-x-0'}
             `}
         >
@@ -356,7 +356,6 @@ export default function RootLayout({ children }) {
             <h1 className={`text-white font-bold text-lg tracking-wide transition-opacity duration-200 ${!isSidebarOpen && 'opacity-0'}`}>
                 Asamblea Acotur
             </h1>
-            {/* Botón cerrar desktop */}
             <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="text-gray-400 hover:text-white">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -410,10 +409,11 @@ export default function RootLayout({ children }) {
           </div>
         </aside>
 
-        {/* --- OVERLAY MOBILE --- */}
+        {/* --- OVERLAY MOBILE (DEBAJO DEL HEADER) --- */}
         {isMobile && isSidebarOpen && (
             <div 
                 className="fixed inset-0 bg-black bg-opacity-50 z-30"
+                style={{ top: '64px' }} // Respetar altura del header
                 onClick={() => setIsSidebarOpen(false)}
             ></div>
         )}
@@ -421,9 +421,9 @@ export default function RootLayout({ children }) {
         <div className="flex-1 flex flex-col min-w-0 h-full relative">
           
           {/* Header Desktop (Botón Hamburguesa si el sidebar está cerrado) */}
-          <header className="h-16 bg-white shadow-sm flex items-center justify-between px-4 md:px-8 border-b border-gray-200">
+          <header className="hidden md:flex h-16 bg-white shadow-sm items-center justify-between px-4 md:px-8 border-b border-gray-200">
             <div className="flex items-center gap-4">
-                {!isSidebarOpen && !isMobile && (
+                {!isSidebarOpen && (
                     <button onClick={() => setIsSidebarOpen(true)} className="text-gray-600 hover:text-blue-900">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -444,7 +444,8 @@ export default function RootLayout({ children }) {
             </button>
           </header>
           
-          <main className="flex-1 overflow-auto bg-gray-100 p-4 md:p-6">
+          {/* Main Content con Padding Top en Móvil para no quedar bajo el Header Fijo */}
+          <main className="flex-1 overflow-auto bg-gray-100 p-4 md:p-6 pt-20 md:pt-6">
             {children}
           </main>
         </div>

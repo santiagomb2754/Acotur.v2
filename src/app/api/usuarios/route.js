@@ -4,7 +4,6 @@ import { pool } from '@/lib/db';
 // GET: Obtener todos los usuarios CON datos completos de asistencia
 export async function GET() {
   try {
-    // MODIFICADO: Agregamos 'a.archivos_poder' a la selección
     const [rows] = await pool.query(`
         SELECT 
             u.*, 
