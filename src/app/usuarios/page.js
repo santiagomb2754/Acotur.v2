@@ -9,6 +9,7 @@ export default function UsuariosPage() {
   const [selectedProfile, setSelectedProfile] = useState(null); 
   
   // --- ESTADOS PARA FILTROS ---
+  const [searchTerm, setSearchTerm] = useState(''); // Nuevo estado para búsqueda
   const [filterEstado, setFilterEstado] = useState('Todos');
   const [filterModo, setFilterModo] = useState('Todos');
   const [filterPoder, setFilterPoder] = useState('Todos');
@@ -170,7 +171,6 @@ export default function UsuariosPage() {
     const dataToExport = usuarios.map(u => {
         const representante = usuarios.find(r => r.id === u.id_representante);
         
-        // --- LÓGICA DE LINK PDF ---
         let linksPoder = '';
         if (u.archivos_poder) {
             linksPoder = u.archivos_poder.split(',').map(path => {
@@ -252,21 +252,33 @@ export default function UsuariosPage() {
     reader.readAsBinaryString(file);
   };
 
-  // --- LÓGICA DE FILTRADO ---
+  // --- LÓGICA DE FILTRADO (AHORA INCLUYE BÚSQUEDA) ---
   const usuariosFiltrados = usuarios.filter(u => {
-      // 1. Filtro Estado
+      // 1. Buscador (Autocompletar)
+      if (searchTerm.trim() !== '') {
+          const term = searchTerm.toLowerCase();
+          const nombre = (u.nombre || '').toLowerCase();
+          const empresa = (u.nombre_empresa || '').toLowerCase();
+          const nit = (u.nit || '').toString().toLowerCase();
+          
+          if (!nombre.includes(term) && !empresa.includes(term) && !nit.includes(term)) {
+              return false;
+          }
+      }
+
+      // 2. Filtro Estado
       if (filterEstado !== 'Todos') {
           if (filterEstado === 'Online' && u.estado !== 'Online') return false;
           if (filterEstado === 'Offline' && u.estado === 'Online') return false;
       }
-      // 2. Filtro Modo
+      // 3. Filtro Modo
       if (filterModo !== 'Todos') {
           const modo = u.modo_asistencia || 'Sin Definir';
           if (filterModo === 'Virtual' && modo !== 'Virtual') return false;
           if (filterModo === 'Presencial' && modo !== 'Presencial') return false;
           if (filterModo === 'Pendiente' && modo !== 'Sin Definir') return false;
       }
-      // 3. Filtro Poderes (Si tiene archivos adjuntos)
+      // 4. Filtro Poderes
       if (filterPoder !== 'Todos') {
           const tieneArchivo = u.archivos_poder && u.archivos_poder.length > 0;
           if (filterPoder === 'Con Poderes' && !tieneArchivo) return false;
@@ -308,12 +320,30 @@ export default function UsuariosPage() {
         </div>
       </div>
 
-      {/* --- BARRA DE FILTROS --- */}
+      {/* --- BARRA DE FILTROS Y BÚSQUEDA --- */}
       <div className="bg-gray-50 border border-gray-200 p-4 rounded-lg mb-6 flex flex-wrap gap-4 items-center">
+          
+          {/* BUSCADOR */}
+          <div className="flex-1 min-w-[200px] relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <svg className="h-4 w-4 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+              </div>
+              <input 
+                  type="text" 
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  placeholder="Buscar por Nombre, Empresa o NIT..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+              />
+          </div>
+
+          {/* FILTROS */}
           <div className="flex items-center gap-2">
               <label className="text-xs font-bold text-gray-500 uppercase">Estado:</label>
               <select 
-                  className="border border-gray-300 rounded px-2 py-1 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="border border-gray-300 rounded px-2 py-1.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
                   value={filterEstado}
                   onChange={(e) => setFilterEstado(e.target.value)}
               >
@@ -326,7 +356,7 @@ export default function UsuariosPage() {
           <div className="flex items-center gap-2">
               <label className="text-xs font-bold text-gray-500 uppercase">Modo:</label>
               <select 
-                  className="border border-gray-300 rounded px-2 py-1 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="border border-gray-300 rounded px-2 py-1.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
                   value={filterModo}
                   onChange={(e) => setFilterModo(e.target.value)}
               >
@@ -340,7 +370,7 @@ export default function UsuariosPage() {
           <div className="flex items-center gap-2">
               <label className="text-xs font-bold text-gray-500 uppercase">Poderes:</label>
               <select 
-                  className="border border-gray-300 rounded px-2 py-1 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="border border-gray-300 rounded px-2 py-1.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
                   value={filterPoder}
                   onChange={(e) => setFilterPoder(e.target.value)}
               >
@@ -350,8 +380,8 @@ export default function UsuariosPage() {
               </select>
           </div>
           
-          <div className="ml-auto text-xs text-gray-400">
-              Mostrando {usuariosFiltrados.length} de {usuarios.length} registros
+          <div className="w-full lg:w-auto lg:ml-auto text-xs text-gray-400 text-right">
+              {usuariosFiltrados.length} resultados
           </div>
       </div>
 
