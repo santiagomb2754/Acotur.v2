@@ -12,6 +12,7 @@ export default function SalaVirtual() {
     quorum: 0,
     base: 100,
     video: '',
+    googleForm: '', // Nuevo estado para Google Form
     documents: [],
     activePoll: null, 
     results: { total: 0, opciones: {} },
@@ -23,6 +24,7 @@ export default function SalaVirtual() {
   // Estados Locales Admin
   const [baseInput, setBaseInput] = useState('');
   const [videoInput, setVideoInput] = useState('');
+  const [googleFormInput, setGoogleFormInput] = useState(''); // Estado de formulario Admin
 
   // Estados para creación de preguntas
   const [pollPregunta, setPollPregunta] = useState('');
@@ -84,6 +86,15 @@ export default function SalaVirtual() {
     });
     alert('Link de transmisión actualizado');
     setVideoInput('');
+  };
+
+  const updateGoogleForm = async () => {
+    await fetch('/api/asamblea', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'update_config', google_form: googleFormInput })
+    });
+    alert('Formulario de Google actualizado. Todos los usuarios lo verán ahora.');
+    setGoogleFormInput('');
   };
 
   const startAssembly = async () => {
@@ -208,7 +219,7 @@ export default function SalaVirtual() {
   };
 
   const getYouTubeId = (url) => {
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|live\/)([^#&?]*).*/;
     const match = url.match(regExp);
     return (match && match[2].length === 11) ? match[2] : null;
   };
@@ -243,7 +254,7 @@ export default function SalaVirtual() {
         if (videoId) {
             return (
                 <iframe 
-                    src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1`} 
+                    src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&playsinline=1&modestbranding=1&rel=0&enablejsapi=1`} 
                     className="w-full h-full absolute top-0 left-0" 
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen 
@@ -432,6 +443,27 @@ export default function SalaVirtual() {
             </div>
           </div>
           
+           {/* BANNER DE GOOGLE FORMS (Para todos) */}
+           {data.googleForm && data.googleForm.trim() !== '' && (
+              <div className="bg-gradient-to-r from-[#4f532a] to-[#777d40] rounded-xl p-6 shadow-lg text-white mb-6 flex flex-col md:flex-row items-center justify-between gap-4 animate-fade-in-up">
+                 <div className="text-center md:text-left">
+                    <h3 className="text-xl font-bold flex items-center justify-center md:justify-start gap-2">
+                       <span className="text-2xl">📝</span> Formulario Importante
+                    </h3>
+                    <p className="text-[#e2e8c3] text-sm mt-1">Por favor diligencia el formulario oficial requerido para la asamblea.</p>
+                 </div>
+                 <a 
+                    href={data.googleForm} 
+                    target="_blank" 
+                    rel="noopener noreferrer" 
+                    className="bg-white text-[#4f532a] px-8 py-3 rounded-full font-bold shadow-md hover:scale-105 transition-transform whitespace-nowrap flex items-center gap-2"
+                 >
+                    Ir al Formulario
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                 </a>
+              </div>
+           )}
+
            {isAdmin && VotingSection}
 
            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
@@ -519,6 +551,20 @@ export default function SalaVirtual() {
                     <button onClick={updateVideo} className="bg-gray-800 text-white px-4 rounded font-bold text-sm hover:bg-black transition">Set</button>
                   </div> 
                 </div>
+
+                {/* --- NUEVO: LINK DE GOOGLE FORMS --- */}
+                <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1">
+                      <span className="text-lg">📝</span> Link Google Forms
+                  </label>
+                  <div className="flex gap-2 mt-1">
+                    <input type="text" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="URL Google Forms" value={googleFormInput} onChange={e => setGoogleFormInput(e.target.value)} />
+                    <button onClick={updateGoogleForm} className="bg-gray-800 text-white px-4 rounded font-bold text-sm hover:bg-black transition">Set</button>
+                  </div> 
+                  <p className="text-[10px] text-gray-400 mt-1">Déjalo vacío y presiona Set para ocultarlo a los usuarios.</p>
+                </div>
+                {/* ------------------------------------- */}
+
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Subir Documento</label>
                   <div className="flex items-center gap-2 mt-1 border border-dashed border-gray-300 p-2 rounded bg-gray-50">

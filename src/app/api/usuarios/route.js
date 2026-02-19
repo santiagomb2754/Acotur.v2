@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 
-// GET: Obtener todos los usuarios CON datos completos de asistencia
 export async function GET() {
   try {
+    // MODIFICADO: Agregamos a.nombre_representante y a.nombre_empresa al cruce.
     const [rows] = await pool.query(`
         SELECT 
             u.*, 
+            a.nombre_representante as asistencia_representante,
+            a.nombre_empresa as asistencia_empresa,
             a.celular as contacto_celular,
             a.nombre_asistente,
             a.cedula_asistente,
@@ -81,7 +83,6 @@ export async function PUT(request) {
 
     const representanteFinal = id_representante ? id_representante : null;
 
-    // 1. Actualizar datos básicos
     let query = 'UPDATE usuarios SET nombre = ?, nombre_empresa = ?, nit = ?, email = ?, coeficiente = ?, rol = ?, id_representante = ?, es_habilitado = ?';
     const params = [nombre || '', nombre_empresa || '', nit, email, coeficiente, rol, representanteFinal, es_habilitado];
 
@@ -95,7 +96,6 @@ export async function PUT(request) {
 
     await pool.query(query, params);
 
-    // 2. GESTIÓN DEL MODO DE ASISTENCIA
     if (modo_asistencia === 'Sin Definir') {
         await pool.query('DELETE FROM asistencia WHERE usuario_id = ?', [id]);
         await pool.query('UPDATE usuarios SET registro_completado = 0 WHERE id = ?', [id]);

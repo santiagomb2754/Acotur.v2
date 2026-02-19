@@ -9,11 +9,10 @@ export default function UsuariosPage() {
   const [selectedProfile, setSelectedProfile] = useState(null); 
   
   // --- ESTADOS PARA FILTROS ---
-  const [searchTerm, setSearchTerm] = useState(''); // Nuevo estado para búsqueda
+  const [searchTerm, setSearchTerm] = useState(''); 
   const [filterEstado, setFilterEstado] = useState('Todos');
   const [filterModo, setFilterModo] = useState('Todos');
   const [filterPoder, setFilterPoder] = useState('Todos');
-  // ---------------------------
 
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -190,11 +189,14 @@ export default function UsuariosPage() {
             Email_Representante: representante ? representante.email : '',
             Estado_Voto: u.es_habilitado ? 'Activo' : 'Inactivo',
             Modo: u.modo_asistencia || 'Pendiente',
+            
+            // --- NUEVAS COLUMNAS (COMPLETAS) ---
+            Representante_Legal_Asistencia: u.asistencia_representante || u.nombre || '',
             Celular_Contacto: u.contacto_celular || '',
-            Nombre_Asistente: u.nombre_asistente || '',
+            Persona_Que_Asiste: u.nombre_asistente || '',
             Cedula_Asistente: u.cedula_asistente || '',
             Celular_Asistente: u.contacto_asistente || '',
-            Restricciones: u.restricciones_alimentacion || '',
+            Restricciones_Alimentarias: u.restricciones_alimentacion || '',
             Link_Poderes: linksPoder
         };
     });
@@ -252,9 +254,7 @@ export default function UsuariosPage() {
     reader.readAsBinaryString(file);
   };
 
-  // --- LÓGICA DE FILTRADO (AHORA INCLUYE BÚSQUEDA) ---
   const usuariosFiltrados = usuarios.filter(u => {
-      // 1. Buscador (Autocompletar)
       if (searchTerm.trim() !== '') {
           const term = searchTerm.toLowerCase();
           const nombre = (u.nombre || '').toLowerCase();
@@ -266,19 +266,16 @@ export default function UsuariosPage() {
           }
       }
 
-      // 2. Filtro Estado
       if (filterEstado !== 'Todos') {
           if (filterEstado === 'Online' && u.estado !== 'Online') return false;
           if (filterEstado === 'Offline' && u.estado === 'Online') return false;
       }
-      // 3. Filtro Modo
       if (filterModo !== 'Todos') {
           const modo = u.modo_asistencia || 'Sin Definir';
           if (filterModo === 'Virtual' && modo !== 'Virtual') return false;
           if (filterModo === 'Presencial' && modo !== 'Presencial') return false;
           if (filterModo === 'Pendiente' && modo !== 'Sin Definir') return false;
       }
-      // 4. Filtro Poderes
       if (filterPoder !== 'Todos') {
           const tieneArchivo = u.archivos_poder && u.archivos_poder.length > 0;
           if (filterPoder === 'Con Poderes' && !tieneArchivo) return false;
@@ -323,7 +320,6 @@ export default function UsuariosPage() {
       {/* --- BARRA DE FILTROS Y BÚSQUEDA --- */}
       <div className="bg-gray-50 border border-gray-200 p-4 rounded-lg mb-6 flex flex-wrap gap-4 items-center">
           
-          {/* BUSCADOR */}
           <div className="flex-1 min-w-[200px] relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <svg className="h-4 w-4 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -339,7 +335,6 @@ export default function UsuariosPage() {
               />
           </div>
 
-          {/* FILTROS */}
           <div className="flex items-center gap-2">
               <label className="text-xs font-bold text-gray-500 uppercase">Estado:</label>
               <select 

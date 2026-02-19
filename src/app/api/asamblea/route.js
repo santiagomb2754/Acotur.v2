@@ -21,14 +21,19 @@ async function getCurrentQuorum(pool) {
   return ((totalPresente / base) * 100).toFixed(2);
 }
 
-// --- GET ---
 export async function GET(request) { 
   try {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
 
-    const [configRows] = await pool.query('SELECT * FROM configuracion WHERE id = 1');
-    const config = configRows[0] || { quorum_base: 100, video_url: '' };
+    // 1. Configuración (con prevención por si no existe la columna google_form_url aún)
+    let config = { quorum_base: 100, video_url: '', google_form_url: '' };
+    try {
+        const [configRows] = await pool.query('SELECT * FROM configuracion WHERE id = 1');
+        if (configRows.length > 0) config = configRows[0];
+    } catch (e) {
+        // Ignorar si hay error de columnas
+    }
 
     const [docs] = await pool.query('SELECT * FROM documentos ORDER BY fecha DESC');
 
@@ -108,6 +113,7 @@ export async function GET(request) {
       quorum: quorumPorcentaje.toFixed(2),
       base: base,
       video: config.video_url,
+      googleForm: config.google_form_url || '', // Se envía al frontend
       documents: docs,
       activePoll,
       results,
@@ -143,7 +149,6 @@ export async function POST(request) {
           return NextResponse.json({ success: true, message: 'Asamblea Iniciada' });
       }
 
-      // --- LÓGICA DE CIERRE ESTRICTA ---
       if (action === 'end_assembly') {
           const fechaCierre = new Date(); 
           
@@ -170,26 +175,20 @@ export async function POST(request) {
 
           const reporteUsuarios = usuarios.map(u => {
               const coef = parseFloat(u.coeficiente || 0);
-              
-              // --- CORRECCIÓN ESTRICTA: SOLO 'Online' ---
-              // Ignoramos logins pasados. Si no está conectado AHORA, no cuenta para el resumen.
               const isPresente = u.estado === 'Online';
               
               let horaInicioStr = '-';
               let horaFinStr = '-';
-              // Clasificación real para separar las tablas en el PDF
               let clasificacion = 'Ausente'; 
 
               if (isPresente) {
                   totalCoeficientePresente += coef;
                   totalPresentes++;
-                  
                   horaInicioStr = u.ultimo_login ? new Date(u.ultimo_login).toLocaleTimeString('es-CO') : 'Manual';
                   horaFinStr = fechaCierre.toLocaleTimeString('es-CO');
 
                   if (u.id_representante) totalPoderes++;
                   
-                  // Clasificación estricta para el PDF
                   if (u.modo_asistencia === 'Presencial') {
                       asistentesPresencial++;
                       clasificacion = 'Presencial';
@@ -198,7 +197,6 @@ export async function POST(request) {
                       clasificacion = 'Virtual';
                   }
               } else {
-                  // Si está ausente pero entró hoy, mostramos hora de inicio por referencia
                   if (u.ultimo_login) {
                       const loginDate = new Date(u.ultimo_login);
                       const hoy = new Date();
@@ -215,7 +213,7 @@ export async function POST(request) {
                   coeficiente: coef.toFixed(2),
                   estado: isPresente ? 'Presente' : 'Ausente',
                   modo: u.modo_asistencia || 'No definido',
-                  clasificacion_final: clasificacion, // Campo clave para separar tablas
+                  clasificacion_final: clasificacion,
                   hora_inicio: horaInicioStr,
                   hora_fin: horaFinStr,
                   representado_por: u.nombre_representante_legal || '-'
@@ -238,17 +236,32 @@ export async function POST(request) {
           return NextResponse.json({ success: true, reportData: reporteUsuarios, stats });
       }
 
-      // --- OTROS ACTIONS ---
       if (action === 'update_presence') {
          const { userId, estado } = body;
          await pool.query('UPDATE usuarios SET estado = ?, ultimo_login = NOW() WHERE id = ?', [estado, userId]);
          return NextResponse.json({ success: true });
       }
+
       if (action === 'update_config') {
         if (body.base) await pool.query('UPDATE configuracion SET quorum_base = ? WHERE id = 1', [body.base]);
         if (body.video !== undefined) await pool.query('UPDATE configuracion SET video_url = ? WHERE id = 1', [body.video]);
+        
+        // Magia para Google Form: Si no existe la columna, la crea automáticamente.
+        if (body.google_form !== undefined) {
+            try {
+                await pool.query('UPDATE configuracion SET google_form_url = ? WHERE id = 1', [body.google_form]);
+            } catch (e) {
+                if (e.code === 'ER_BAD_FIELD_ERROR') {
+                    await pool.query('ALTER TABLE configuracion ADD COLUMN google_form_url TEXT');
+                    await pool.query('UPDATE configuracion SET google_form_url = ? WHERE id = 1', [body.google_form]);
+                } else {
+                    throw e;
+                }
+            }
+        }
         return NextResponse.json({ success: true });
       }
+
       if (action === 'create_poll') {
         const { pregunta, opciones } = body; 
         const quorumInicio = await getCurrentQuorum(pool);
@@ -259,6 +272,7 @@ export async function POST(request) {
         );
         return NextResponse.json({ success: true, id: res.insertId });
       }
+
       if (action === 'close_poll') {
         const quorumFin = await getCurrentQuorum(pool);
         await pool.query(
@@ -267,6 +281,7 @@ export async function POST(request) {
         );
         return NextResponse.json({ success: true });
       }
+    
       if (action === 'vote') {
         const { pollId, userId, respuesta } = body;
         const [existe] = await pool.query('SELECT id FROM votos WHERE votacion_id = ? AND usuario_id = ?', [pollId, userId]);
@@ -285,7 +300,9 @@ export async function POST(request) {
           [pollId, userId, respuesta, pesoTotalVoto]);
         return NextResponse.json({ success: true });
       }
+  
       return NextResponse.json({ error: 'Acción no válida' });
+  
     } catch (error) {
       console.error("Error API Asamblea POST:", error);
       return NextResponse.json({ error: error.message }, { status: 500 });
