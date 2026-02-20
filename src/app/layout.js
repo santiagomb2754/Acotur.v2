@@ -163,11 +163,11 @@ export default function RootLayout({ children }) {
       setFormSubmitting(false);
   };
 
-  if (!mounted) return <html lang="es"><body></body></html>;
+  if (!mounted) return <html lang="es" suppressHydrationWarning><body suppressHydrationWarning></body></html>;
 
   if (pathname === '/login') {
     return (
-      <html lang="es"><body className="bg-gray-900 font-sans h-screen flex justify-center items-center">{children}</body></html>
+      <html lang="es" suppressHydrationWarning><body suppressHydrationWarning className="bg-gray-900 font-sans h-screen flex justify-center items-center">{children}</body></html>
     );
   }
 
@@ -176,8 +176,8 @@ export default function RootLayout({ children }) {
 
   if (showAttendanceForm) {
       return (
-        <html lang="es">
-          <body className="bg-gradient-to-br from-[#2c3010] to-[#4f532a] min-h-screen flex items-center justify-center p-4 md:p-8 font-sans">
+        <html lang="es" suppressHydrationWarning>
+          <body suppressHydrationWarning className="bg-gradient-to-br from-[#2c3010] to-[#4f532a] min-h-screen flex items-center justify-center p-4 md:p-8 font-sans">
               <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
                   <div className="bg-[#3a3d1e] p-8 text-center relative overflow-hidden">
                       <div className="absolute top-0 left-0 w-full h-full opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
@@ -325,8 +325,8 @@ export default function RootLayout({ children }) {
   const isActive = (path) => pathname === path ? "bg-[#2f3542] text-white border-l-4 border-blue-500" : "text-gray-400 hover:bg-[#2f3542] hover:text-white";
 
   return (
-    <html lang="es">
-      <body className="bg-gray-50 font-sans h-screen overflow-hidden flex flex-col md:flex-row">
+    <html lang="es" suppressHydrationWarning>
+      <body suppressHydrationWarning className="bg-gray-50 font-sans h-screen overflow-hidden flex flex-col md:flex-row">
         
         {/* --- HEADER MÓVIL (FIXED PARA QUE NO SE MUEVA) --- */}
         <div className="md:hidden h-16 bg-[#181b21] flex items-center justify-between px-4 text-white z-50 fixed w-full top-0 left-0 shadow-md">
@@ -383,6 +383,10 @@ export default function RootLayout({ children }) {
                   <span className="mr-3 text-xl">📊</span> 
                   <span className="font-medium">Historial Votos</span>
                 </Link>
+                <Link href="/reporte-planchas" className={`flex items-center px-4 py-3 rounded-md transition-colors whitespace-nowrap ${isActive('/reporte-planchas')}`}>
+                  <span className="mr-3 text-xl">📈</span> 
+                  <span className="font-medium">Reporte Planchas</span>
+                </Link>
                 <Link href="/documentos" className={`flex items-center px-4 py-3 rounded-md transition-colors whitespace-nowrap ${isActive('/documentos')}`}>
                   <span className="mr-3 text-xl">📂</span> 
                   <span className="font-medium">Gestión Archivos</span>
@@ -436,6 +440,7 @@ export default function RootLayout({ children }) {
                   {pathname === '/usuarios' && '👥 Gestión de Usuarios'}
                   {pathname === '/historial' && '📜 Historial de Votaciones'}
                   {pathname === '/documentos' && '📂 Archivos del Sistema'}
+                  {pathname === '/reporte-planchas' && '📈 Reporte Electoral (Planchas)'}
                 </h2>
             </div>
             

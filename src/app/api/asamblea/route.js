@@ -21,19 +21,17 @@ async function getCurrentQuorum(pool) {
   return ((totalPresente / base) * 100).toFixed(2);
 }
 
+// --- GET ---
 export async function GET(request) { 
   try {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
 
-    // 1. Configuración (con prevención por si no existe la columna google_form_url aún)
     let config = { quorum_base: 100, video_url: '', google_form_url: '' };
     try {
         const [configRows] = await pool.query('SELECT * FROM configuracion WHERE id = 1');
         if (configRows.length > 0) config = configRows[0];
-    } catch (e) {
-        // Ignorar si hay error de columnas
-    }
+    } catch (e) {}
 
     const [docs] = await pool.query('SELECT * FROM documentos ORDER BY fecha DESC');
 
@@ -58,6 +56,7 @@ export async function GET(request) {
     let myPower = 0;
     let amIRepresented = false;
     let myStatus = { es_habilitado: 1, modo_asistencia: 'Virtual' }; 
+    let representadosNombres = []; // NUEVO: Para saber de quién tiene poder
 
     if (userId) {
         const [me] = await pool.query(`
@@ -76,18 +75,26 @@ export async function GET(request) {
                 amIRepresented = true;
             } else {
                 const myBase = parseFloat(me[0].coeficiente || 0);
+                
+                // NUEVO: Traemos nombres de los que le cedieron poder
                 const [others] = await pool.query(`
-                    SELECT SUM(coeficiente) as total 
+                    SELECT nombre, nombre_empresa, coeficiente 
                     FROM usuarios 
                     WHERE id_representante = ? 
                 `, [userId]);
                 
-                const extraPower = parseFloat(others[0]?.total || 0);
+                let extraPower = 0;
+                others.forEach(o => {
+                    extraPower += parseFloat(o.coeficiente || 0);
+                    representadosNombres.push(o.nombre_empresa || o.nombre);
+                });
+                
                 myPower = (myBase + extraPower).toFixed(2);
             }
         }
     }
 
+    // --- VOTACIÓN EN VIVO ---
     let activePoll = null;
     let results = { total: 0, opciones: {} };
 
@@ -107,17 +114,101 @@ export async function GET(request) {
         results.opciones[v.respuesta] = parseFloat(v.suma);
         results.total += parseFloat(v.suma);
       });
+
+      if (activePoll.type === 'planchas') {
+          const totalCoef = results.total;
+          const cargosTotales = activePoll.cargos || 1;
+          const cociente = totalCoef > 0 ? (totalCoef / cargosTotales) : 0;
+          results.cociente = cociente;
+          results.planchas_data = {};
+          
+          let cargosAsignadosDirectos = 0;
+          activePoll.opciones.forEach(op => {
+              const votos = results.opciones[op] || 0;
+              const directos = cociente > 0 ? Math.floor(votos / cociente) : 0;
+              const residuo = cociente > 0 ? (votos - (directos * cociente)) : 0;
+              results.planchas_data[op] = { directos, residuo, restos: 0, total_cargos: directos };
+              cargosAsignadosDirectos += directos;
+          });
+
+          let cargosFaltantes = cargosTotales - cargosAsignadosDirectos;
+          if (cargosFaltantes > 0 && cociente > 0) {
+              const planchasOrdenadasPorResiduo = [...activePoll.opciones].sort((a, b) => results.planchas_data[b].residuo - results.planchas_data[a].residuo);
+              for (let i = 0; i < cargosFaltantes; i++) {
+                  const planchaGanadora = planchasOrdenadasPorResiduo[i % planchasOrdenadasPorResiduo.length];
+                  if (planchaGanadora) {
+                      results.planchas_data[planchaGanadora].restos += 1;
+                      results.planchas_data[planchaGanadora].total_cargos += 1;
+                  }
+              }
+          }
+      }
     }
+
+    // --- RESULTADOS PROYECTADOS ---
+    let projectedPoll = null;
+    let projectedResults = { total: 0, opciones: {} };
+    try {
+        const [projRows] = await pool.query('SELECT * FROM votaciones WHERE proyectada = 1 LIMIT 1');
+        if (projRows.length > 0) {
+            projectedPoll = projRows[0];
+            if (!projectedPoll.tipo) {
+                if (projectedPoll.opciones === '__TEXTO_LIBRE__') projectedPoll.type = 'abierta';
+                else projectedPoll.type = 'unica'; 
+            } else {
+                projectedPoll.type = projectedPoll.tipo; 
+            }
+            projectedPoll.opciones = projectedPoll.opciones ? projectedPoll.opciones.split(',') : []; 
+
+            const [projVotes] = await pool.query('SELECT respuesta, SUM(coeficiente) as suma FROM votos WHERE votacion_id = ? GROUP BY respuesta', [projectedPoll.id]);
+            projVotes.forEach(v => {
+                projectedResults.opciones[v.respuesta] = parseFloat(v.suma);
+                projectedResults.total += parseFloat(v.suma);
+            });
+
+            if (projectedPoll.type === 'planchas') {
+                const totalCoef = projectedResults.total;
+                const cargosTotales = projectedPoll.cargos || 1;
+                const cociente = totalCoef > 0 ? (totalCoef / cargosTotales) : 0;
+                projectedResults.cociente = cociente;
+                projectedResults.planchas_data = {};
+                
+                let cargosAsignadosDirectos = 0;
+                projectedPoll.opciones.forEach(op => {
+                    const votos = projectedResults.opciones[op] || 0;
+                    const directos = cociente > 0 ? Math.floor(votos / cociente) : 0;
+                    const residuo = cociente > 0 ? (votos - (directos * cociente)) : 0;
+                    projectedResults.planchas_data[op] = { directos, residuo, restos: 0, total_cargos: directos };
+                    cargosAsignadosDirectos += directos;
+                });
+
+                let cargosFaltantes = cargosTotales - cargosAsignadosDirectos;
+                if (cargosFaltantes > 0 && cociente > 0) {
+                    const planchasOrdenadasPorResiduo = [...projectedPoll.opciones].sort((a, b) => projectedResults.planchas_data[b].residuo - projectedResults.planchas_data[a].residuo);
+                    for (let i = 0; i < cargosFaltantes; i++) {
+                        const planchaGanadora = planchasOrdenadasPorResiduo[i % planchasOrdenadasPorResiduo.length];
+                        if (planchaGanadora) {
+                            projectedResults.planchas_data[planchaGanadora].restos += 1;
+                            projectedResults.planchas_data[planchaGanadora].total_cargos += 1;
+                        }
+                    }
+                }
+            }
+        }
+    } catch(e) {}
 
     return NextResponse.json({
       quorum: quorumPorcentaje.toFixed(2),
       base: base,
       video: config.video_url,
-      googleForm: config.google_form_url || '', // Se envía al frontend
+      googleForm: config.google_form_url || '', 
       documents: docs,
       activePoll,
       results,
+      projectedPoll,
+      projectedResults,
       userPower: myPower,
+      representadosNombres, // NUEVO: Se envía al frontend
       amIRepresented,
       userInfo: myStatus,
       asambleaActiva
@@ -151,9 +242,7 @@ export async function POST(request) {
 
       if (action === 'end_assembly') {
           const fechaCierre = new Date(); 
-          
           await pool.query("UPDATE control_asamblea SET activa = 0, fecha_fin = NOW() WHERE activa = 1");
-          
           const [configRows] = await pool.query('SELECT quorum_base FROM configuracion WHERE id = 1');
           const baseQuorum = configRows.length > 0 ? parseFloat(configRows[0].quorum_base) : 100;
 
@@ -176,7 +265,6 @@ export async function POST(request) {
           const reporteUsuarios = usuarios.map(u => {
               const coef = parseFloat(u.coeficiente || 0);
               const isPresente = u.estado === 'Online';
-              
               let horaInicioStr = '-';
               let horaFinStr = '-';
               let clasificacion = 'Ausente'; 
@@ -186,9 +274,7 @@ export async function POST(request) {
                   totalPresentes++;
                   horaInicioStr = u.ultimo_login ? new Date(u.ultimo_login).toLocaleTimeString('es-CO') : 'Manual';
                   horaFinStr = fechaCierre.toLocaleTimeString('es-CO');
-
                   if (u.id_representante) totalPoderes++;
-                  
                   if (u.modo_asistencia === 'Presencial') {
                       asistentesPresencial++;
                       clasificacion = 'Presencial';
@@ -201,9 +287,7 @@ export async function POST(request) {
                       const loginDate = new Date(u.ultimo_login);
                       const hoy = new Date();
                       hoy.setHours(0,0,0,0);
-                      if (loginDate >= hoy) {
-                          horaInicioStr = loginDate.toLocaleTimeString('es-CO');
-                      }
+                      if (loginDate >= hoy) horaInicioStr = loginDate.toLocaleTimeString('es-CO');
                   }
               }
 
@@ -221,7 +305,6 @@ export async function POST(request) {
           });
 
           const porcentajeQuorum = (totalCoeficientePresente / baseQuorum) * 100;
-
           const stats = {
               total_usuarios_habiles: usuarios.length,
               quorum_base_configurado: baseQuorum.toFixed(2),
@@ -245,8 +328,6 @@ export async function POST(request) {
       if (action === 'update_config') {
         if (body.base) await pool.query('UPDATE configuracion SET quorum_base = ? WHERE id = 1', [body.base]);
         if (body.video !== undefined) await pool.query('UPDATE configuracion SET video_url = ? WHERE id = 1', [body.video]);
-        
-        // Magia para Google Form: Si no existe la columna, la crea automáticamente.
         if (body.google_form !== undefined) {
             try {
                 await pool.query('UPDATE configuracion SET google_form_url = ? WHERE id = 1', [body.google_form]);
@@ -254,21 +335,22 @@ export async function POST(request) {
                 if (e.code === 'ER_BAD_FIELD_ERROR') {
                     await pool.query('ALTER TABLE configuracion ADD COLUMN google_form_url TEXT');
                     await pool.query('UPDATE configuracion SET google_form_url = ? WHERE id = 1', [body.google_form]);
-                } else {
-                    throw e;
-                }
+                } else { throw e; }
             }
         }
         return NextResponse.json({ success: true });
       }
 
       if (action === 'create_poll') {
-        const { pregunta, opciones } = body; 
+        const { pregunta, opciones, type, cargos } = body; 
         const quorumInicio = await getCurrentQuorum(pool);
         const opcionesString = Array.isArray(opciones) ? opciones.join(',') : opciones;
+        try { await pool.query('ALTER TABLE votaciones ADD COLUMN tipo VARCHAR(50) DEFAULT "unica"'); } catch(e) {}
+        try { await pool.query('ALTER TABLE votaciones ADD COLUMN cargos INT DEFAULT 0'); } catch(e) {}
+
         const [res] = await pool.query(
-          'INSERT INTO votaciones (pregunta, opciones, activa, fecha, quorum_inicio) VALUES (?, ?, ?, NOW(), ?)',
-          [pregunta, opcionesString, 1, quorumInicio]
+          'INSERT INTO votaciones (pregunta, opciones, activa, fecha, quorum_inicio, tipo, cargos) VALUES (?, ?, ?, NOW(), ?, ?, ?)',
+          [pregunta, opcionesString, 1, quorumInicio, type || 'unica', cargos || 0]
         );
         return NextResponse.json({ success: true, id: res.insertId });
       }
@@ -280,6 +362,19 @@ export async function POST(request) {
           [quorumFin]
         );
         return NextResponse.json({ success: true });
+      }
+
+      if (action === 'project_poll') {
+          try { await pool.query('ALTER TABLE votaciones ADD COLUMN proyectada TINYINT DEFAULT 0'); } catch(e) {}
+          await pool.query('UPDATE votaciones SET proyectada = 0');
+          await pool.query('UPDATE votaciones SET proyectada = 1 WHERE id = ?', [body.pollId]);
+          return NextResponse.json({ success: true });
+      }
+
+      if (action === 'hide_projection') {
+          try { await pool.query('ALTER TABLE votaciones ADD COLUMN proyectada TINYINT DEFAULT 0'); } catch(e) {}
+          await pool.query('UPDATE votaciones SET proyectada = 0');
+          return NextResponse.json({ success: true });
       }
     
       if (action === 'vote') {

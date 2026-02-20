@@ -12,11 +12,14 @@ export default function SalaVirtual() {
     quorum: 0,
     base: 100,
     video: '',
-    googleForm: '', // Nuevo estado para Google Form
+    googleForm: '', 
     documents: [],
     activePoll: null, 
     results: { total: 0, opciones: {} },
+    projectedPoll: null, 
+    projectedResults: { total: 0, opciones: {} }, 
     userPower: 0,
+    representadosNombres: [], // Nuevo estado para UI
     userInfo: { es_habilitado: 1, modo_asistencia: 'Virtual' },
     asambleaActiva: null 
   });
@@ -24,19 +27,21 @@ export default function SalaVirtual() {
   // Estados Locales Admin
   const [baseInput, setBaseInput] = useState('');
   const [videoInput, setVideoInput] = useState('');
-  const [googleFormInput, setGoogleFormInput] = useState(''); // Estado de formulario Admin
+  const [googleFormInput, setGoogleFormInput] = useState(''); 
 
   // Estados para creación de preguntas
   const [pollPregunta, setPollPregunta] = useState('');
   const [pollOpciones, setPollOpciones] = useState('');
   const [pollType, setPollType] = useState('sino'); 
+  const [pollCargos, setPollCargos] = useState(''); 
+
   const [file, setFile] = useState(null);
-
-  // Estados Reporte Final
   const [finalReportData, setFinalReportData] = useState(null);
-
-  // Estados Locales Usuario
   const [textoVoto, setTextoVoto] = useState(''); 
+
+  // Categorías predefinidas para texto libre
+  const categoriasTexto = ['✅ Aprobación', '👏 Felicitación', '📝 Comentario', '⚠️ Queja/Reclamo', '🙋 Otro'];
+  const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('');
 
   useEffect(() => {
     let currentUserId = null; 
@@ -93,7 +98,7 @@ export default function SalaVirtual() {
       method: 'POST',
       body: JSON.stringify({ action: 'update_config', google_form: googleFormInput })
     });
-    alert('Formulario de Google actualizado. Todos los usuarios lo verán ahora.');
+    alert('Formulario de Google actualizado.');
     setGoogleFormInput('');
   };
 
@@ -146,15 +151,9 @@ export default function SalaVirtual() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ filename })
       });
-      if(res.ok) {
-        alert("Archivo eliminado correctamente");
-      } else {
-        const errorData = await res.json();
-        alert("Error: " + (errorData.error || "No se pudo eliminar"));
-      }
+      if(res.ok) alert("Archivo eliminado correctamente");
     } catch (e) {
       console.error(e);
-      alert("Error de conexión al intentar eliminar");
     }
   };
 
@@ -173,6 +172,10 @@ export default function SalaVirtual() {
 
     if (pollType !== 'abierta' && opciones.length < 2) return alert('Mínimo 2 opciones.');
     if (!pollPregunta) return alert('Escribe una pregunta');
+    
+    if (pollType === 'planchas' && (!pollCargos || pollCargos < 1)) {
+        return alert('Para votación por planchas, debes indicar el número de cargos a proveer.');
+    }
 
     await fetch('/api/asamblea', {
       method: 'POST',
@@ -180,12 +183,14 @@ export default function SalaVirtual() {
           action: 'create_poll', 
           pregunta: pollPregunta, 
           opciones,
-          type: pollType 
+          type: pollType,
+          cargos: pollCargos || 0
       })
     });
     
     setPollPregunta('');
     setPollOpciones('');
+    setPollCargos('');
     alert('Votación iniciada correctamente');
   };
 
@@ -196,10 +201,17 @@ export default function SalaVirtual() {
       body: JSON.stringify({ action: 'close_poll' })
     });
     setTextoVoto('');
+    setCategoriaSeleccionada('');
   };
 
   const votar = async (respuesta) => {
     if (!respuesta || respuesta.trim() === '') return alert("Respuesta vacía");
+
+    let votoFinal = respuesta;
+    if (data.activePoll.type === 'abierta') {
+        if (!categoriaSeleccionada) return alert("Por favor selecciona el tipo de intervención antes de enviar.");
+        votoFinal = `[${categoriaSeleccionada}] ${respuesta}`;
+    }
 
     const res = await fetch('/api/asamblea', {
       method: 'POST',
@@ -207,7 +219,7 @@ export default function SalaVirtual() {
         action: 'vote', 
         pollId: data.activePoll.id, 
         userId: user.id, 
-        respuesta 
+        respuesta: votoFinal 
       })
     });
     const json = await res.json();
@@ -215,6 +227,7 @@ export default function SalaVirtual() {
     else {
         alert('Voto registrado exitosamente');
         setTextoVoto('');
+        setCategoriaSeleccionada('');
     }
   };
 
@@ -314,21 +327,44 @@ export default function SalaVirtual() {
       if (isAbierta) {
           return (
               <div className="space-y-4">
-                  <div className="bg-blue-50 border border-blue-100 p-3 rounded text-sm text-blue-800">
-                    ✍️ Esta es una pregunta abierta. Por favor redacta tu respuesta abajo.
+                  <div className="bg-blue-50 border border-blue-100 p-3 rounded text-sm text-blue-800 font-medium">
+                    1. Selecciona el tipo de intervención: <span className="text-red-500">*</span>
                   </div>
+                  
+                  <div className="flex flex-wrap gap-2">
+                      {categoriasTexto.map(cat => (
+                          <button 
+                              key={cat} 
+                              type="button"
+                              onClick={() => setCategoriaSeleccionada(cat)}
+                              className={`text-xs px-4 py-2 rounded-full transition-all shadow-sm font-bold border-2 
+                                ${categoriaSeleccionada === cat 
+                                  ? 'bg-blue-600 text-white border-blue-600 scale-105' 
+                                  : 'bg-white text-gray-600 border-gray-200 hover:border-blue-400'
+                                }`}
+                          >
+                              {cat}
+                          </button>
+                      ))}
+                  </div>
+
+                  <div className="bg-blue-50 border border-blue-100 p-3 rounded text-sm text-blue-800 font-medium">
+                    2. Redacta tu texto:
+                  </div>
+
                   <textarea 
                       className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none shadow-sm"
                       rows="4"
-                      placeholder="Escribe tu opinión o voto aquí..."
+                      placeholder="Escribe tu opinión o comentario aquí..."
                       value={textoVoto}
                       onChange={(e) => setTextoVoto(e.target.value)}
                   ></textarea>
+                  
                   <button 
                       onClick={() => votar(textoVoto)}
                       className="w-full py-3 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition shadow flex justify-center gap-2 items-center"
                   >
-                      <span>Enviar Respuesta Escrita</span>
+                      <span>Enviar Respuesta</span>
                       <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
                   </button>
               </div>
@@ -383,16 +419,21 @@ export default function SalaVirtual() {
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-20 p-4">
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-2">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-2">
          <h1 className="text-xl md:text-2xl font-bold text-gray-800">Sala de Asamblea</h1>
          {!isAdmin && user && (
-             <div className="text-right">
-                 <p className="text-sm font-bold text-gray-700">{user.nombre || user.nombre_empresa}</p>
-                 <div className="flex items-center gap-2 justify-end">
-                    <span className="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full border border-green-200">
-                        Coef. Base: {parseFloat(user.coeficiente).toFixed(2)}
+             <div className="text-right w-full md:w-auto">
+                 <p className="text-sm font-bold text-gray-700 mb-1">{user.nombre || user.nombre_empresa}</p>
+                 <div className="flex flex-wrap items-center justify-end gap-2">
+                    <span className="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full border border-green-200 shadow-sm">
+                        Coef. Total: {data.userPower || parseFloat(user.coeficiente).toFixed(2)}
                     </span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full border font-bold ${data.userInfo.modo_asistencia === 'Presencial' ? 'bg-orange-100 text-orange-800 border-orange-200' : 'bg-purple-100 text-purple-800 border-purple-200'}`}>
+                    {data.representadosNombres && data.representadosNombres.length > 0 && (
+                        <span className="text-[10px] bg-orange-100 text-orange-800 px-2 py-0.5 rounded-full border border-orange-200 font-bold max-w-[200px] truncate shadow-sm" title={data.representadosNombres.join(', ')}>
+                            Poder de: {data.representadosNombres.join(', ')}
+                        </span>
+                    )}
+                    <span className={`text-xs px-2 py-0.5 rounded-full border font-bold shadow-sm ${data.userInfo.modo_asistencia === 'Presencial' ? 'bg-orange-100 text-orange-800 border-orange-200' : 'bg-purple-100 text-purple-800 border-purple-200'}`}>
                          {data.userInfo.modo_asistencia}
                     </span>
                  </div>
@@ -443,7 +484,7 @@ export default function SalaVirtual() {
             </div>
           </div>
           
-           {/* BANNER DE GOOGLE FORMS (Para todos) */}
+           {/* BANNER DE GOOGLE FORMS */}
            {data.googleForm && data.googleForm.trim() !== '' && (
               <div className="bg-gradient-to-r from-[#4f532a] to-[#777d40] rounded-xl p-6 shadow-lg text-white mb-6 flex flex-col md:flex-row items-center justify-between gap-4 animate-fade-in-up">
                  <div className="text-center md:text-left">
@@ -466,34 +507,156 @@ export default function SalaVirtual() {
 
            {isAdmin && VotingSection}
 
-           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-              <h3 className="font-bold text-gray-700 mb-4 flex items-center justify-between border-b pb-3">
-                  <span className="flex items-center gap-2">📊 Resultados en Vivo</span>
-                  <span className="text-xs font-mono text-gray-500 bg-gray-100 px-2 py-1 rounded">Total Votos: {data.results.total.toFixed(2)}</span>
-              </h3>
-              {data.results.total > 0 ? (
-                 <div className="space-y-5">
-                    {Object.keys(data.results.opciones).map(op => {
-                       const val = data.results.opciones[op];
-                       const porc = (val / data.results.total) * 100;
-                       return (
-                         <div key={op}>
-                            <div className="flex justify-between text-sm mb-1 text-gray-700 font-bold">
-                               <span>{op === '__TEXTO_LIBRE__' ? 'Votos Escritos' : op}</span>
-                               <span>{porc.toFixed(2)}%</span>
-                            </div>
-                            <div className="h-4 bg-gray-100 rounded-full overflow-hidden shadow-inner">
-                               <div className="h-full bg-blue-600 rounded-full transition-all duration-1000 ease-out relative" style={{width: `${porc}%`}}>
-                                   <div className="absolute top-0 left-0 w-full h-full bg-white opacity-20 animate-pulse"></div>
-                               </div>
-                            </div>
-                            <div className="text-xs text-gray-400 text-right mt-1 font-mono">Coef: {val.toFixed(2)}</div>
-                         </div>
-                       )
-                    })}
-                 </div>
-              ) : <p className="text-sm text-gray-400 text-center py-4">Esperando primeros votos...</p>}
-           </div>
+           {/* --- SECCIÓN DE PROYECCIÓN DE RESULTADOS --- */}
+           {data.projectedPoll && !(data.projectedPoll.type === 'abierta' && !isAdmin) && (
+               <div className="bg-gradient-to-r from-emerald-50 to-teal-50 p-6 rounded-xl shadow-md border border-emerald-200 mb-6 relative overflow-hidden animate-fade-in-up">
+                   <div className="absolute -right-4 -top-4 opacity-10 text-8xl">🏆</div>
+                   <h3 className="font-bold text-emerald-900 mb-4 flex items-center justify-between border-b border-emerald-200 pb-3 relative z-10">
+                       <span className="flex items-center gap-2">📢 Resultados Oficiales (Votación Cerrada)</span>
+                       <span className="bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full uppercase font-bold tracking-wide shadow-sm">Proyectado</span>
+                   </h3>
+                   <p className="font-bold text-gray-800 text-lg mb-5">{data.projectedPoll.pregunta}</p>
+
+                   {data.projectedPoll.type === 'planchas' && data.projectedResults.planchas_data ? (
+                       <div className="overflow-x-auto border border-emerald-200 rounded-lg shadow-inner bg-white relative z-10">
+                          <table className="w-full text-xs md:text-sm text-left">
+                              <thead className="bg-emerald-100 text-emerald-900 uppercase font-bold">
+                                  <tr>
+                                      <th className="px-4 py-3 border-b border-emerald-200">Plancha</th>
+                                      <th className="px-4 py-3 border-b border-emerald-200 text-center">Votos (Coef)</th>
+                                      <th className="px-4 py-3 border-b border-emerald-200 text-center">C. Directos</th>
+                                      <th className="px-4 py-3 border-b border-emerald-200 text-center">Residuo</th>
+                                      <th className="px-4 py-3 border-b border-emerald-200 text-center bg-emerald-200">Total Cargos</th>
+                                  </tr>
+                              </thead>
+                              <tbody className="divide-y divide-emerald-100">
+                                  {Object.keys(data.projectedResults.planchas_data).map(op => {
+                                      const pData = data.projectedResults.planchas_data[op];
+                                      const votos = data.projectedResults.opciones[op] || 0;
+                                      return (
+                                          <tr key={op} className="hover:bg-emerald-50 transition">
+                                              <td className="px-4 py-3 font-bold text-gray-800">{op}</td>
+                                              <td className="px-4 py-3 text-center font-mono text-gray-600">{votos.toFixed(2)}</td>
+                                              <td className="px-4 py-3 text-center text-gray-600">{pData.directos}</td>
+                                              <td className="px-4 py-3 text-center font-mono text-gray-500">{pData.residuo.toFixed(2)}</td>
+                                              <td className="px-4 py-3 text-center font-bold text-green-700 bg-green-50 text-base">{pData.total_cargos}</td>
+                                          </tr>
+                                      );
+                                  })}
+                              </tbody>
+                          </table>
+                          <div className="bg-emerald-50 p-2 text-right text-xs font-mono text-emerald-800 border-t border-emerald-200 flex justify-between px-4">
+                              <span>Cargos a proveer: <b>{data.projectedPoll.cargos}</b></span>
+                              <span>Cociente Electoral: <b>{data.projectedResults.cociente?.toFixed(2)}</b></span>
+                          </div>
+                       </div>
+                   ) : (
+                       <div className="space-y-5 relative z-10">
+                          {/* PRIVACIDAD EN PROYECCIÓN: Si es escala y NO es admin, no muestra las barras */}
+                          {data.projectedPoll.type === 'escala' && !isAdmin ? (
+                              <div className="bg-white p-6 rounded-lg border border-dashed border-emerald-200 text-center">
+                                  <span className="text-3xl block mb-2">✅</span>
+                                  <p className="text-emerald-700 font-bold">Encuesta de satisfacción finalizada</p>
+                              </div>
+                          ) : (
+                              Object.keys(data.projectedResults.opciones).map(op => {
+                                 const val = data.projectedResults.opciones[op];
+                                 const porc = data.projectedResults.total > 0 ? (val / data.projectedResults.total) * 100 : 0;
+                                 return (
+                                   <div key={op}>
+                                      <div className="flex justify-between text-sm mb-1 text-gray-700 font-bold">
+                                         <span>{op}</span>
+                                         <span>{porc.toFixed(2)}%</span>
+                                      </div>
+                                      <div className="h-4 bg-gray-200 rounded-full overflow-hidden shadow-inner">
+                                         <div className="h-full bg-emerald-500 rounded-full transition-all duration-1000 ease-out" style={{width: `${porc}%`}}></div>
+                                      </div>
+                                      <div className="text-xs text-gray-500 text-right mt-1 font-mono">Coef: {val.toFixed(2)}</div>
+                                   </div>
+                                 )
+                              })
+                          )}
+                       </div>
+                   )}
+               </div>
+           )}
+
+           {/* --- RESULTADOS EN VIVO (Oculto para usuarios normales en preguntas privadas) --- */}
+           {!(data.activePoll?.type === 'abierta' && !isAdmin) && (
+             <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                <h3 className="font-bold text-gray-700 mb-4 flex items-center justify-between border-b pb-3">
+                    <span className="flex items-center gap-2">📊 Resultados en Vivo</span>
+                    <span className="text-xs font-mono text-gray-500 bg-gray-100 px-2 py-1 rounded">Total Votos: {data.results.total.toFixed(2)}</span>
+                </h3>
+                
+                {data.results.total > 0 ? (
+                   data.activePoll && data.activePoll.type === 'planchas' && data.results.planchas_data ? (
+                       <div className="overflow-x-auto border border-gray-200 rounded-lg shadow-inner">
+                          <table className="w-full text-xs md:text-sm text-left">
+                              <thead className="bg-blue-50 text-blue-900 uppercase font-bold">
+                                  <tr>
+                                      <th className="px-4 py-3 border-b">Plancha</th>
+                                      <th className="px-4 py-3 border-b text-center">Votos (Coef)</th>
+                                      <th className="px-4 py-3 border-b text-center">C. Directos</th>
+                                      <th className="px-4 py-3 border-b text-center">Residuo</th>
+                                      <th className="px-4 py-3 border-b text-center bg-blue-100">Total Cargos</th>
+                                  </tr>
+                              </thead>
+                              <tbody className="divide-y divide-gray-100 bg-white">
+                                  {Object.keys(data.results.planchas_data).map(op => {
+                                      const pData = data.results.planchas_data[op];
+                                      const votos = data.results.opciones[op] || 0;
+                                      return (
+                                          <tr key={op} className="hover:bg-gray-50 transition">
+                                              <td className="px-4 py-3 font-bold text-gray-800">{op}</td>
+                                              <td className="px-4 py-3 text-center font-mono text-gray-600">{votos.toFixed(2)}</td>
+                                              <td className="px-4 py-3 text-center text-gray-600">{pData.directos}</td>
+                                              <td className="px-4 py-3 text-center font-mono text-gray-500">{pData.residuo.toFixed(2)}</td>
+                                              <td className="px-4 py-3 text-center font-bold text-green-700 bg-green-50 text-base">{pData.total_cargos}</td>
+                                          </tr>
+                                      );
+                                  })}
+                              </tbody>
+                          </table>
+                          <div className="bg-gray-50 p-2 text-right text-xs font-mono text-gray-500 border-t flex justify-between px-4">
+                              <span>Cargos a proveer: <b>{data.activePoll.cargos}</b></span>
+                              <span>Cociente Electoral: <b className="text-gray-800">{data.results.cociente?.toFixed(2)}</b></span>
+                          </div>
+                       </div>
+                   ) : (
+                       <div className="space-y-5">
+                          {/* PRIVACIDAD EN VIVO: Ocultar barras a los usuarios en encuestas numéricas */}
+                          {data.activePoll?.type === 'escala' && !isAdmin ? (
+                              <div className="bg-gray-50 p-6 rounded-lg border border-dashed border-gray-300 text-center">
+                                  <span className="text-3xl block mb-2">📝</span>
+                                  <p className="text-gray-500 font-bold">Encuesta de satisfacción en curso</p>
+                              </div>
+                          ) : (
+                              Object.keys(data.results.opciones).map(op => {
+                                 const val = data.results.opciones[op];
+                                 const porc = (val / data.results.total) * 100;
+                                 return (
+                                   <div key={op}>
+                                      <div className="flex justify-between text-sm mb-1 text-gray-700 font-bold">
+                                         <span>{op === '__TEXTO_LIBRE__' ? 'Votos Escritos' : op}</span>
+                                         <span>{porc.toFixed(2)}%</span>
+                                      </div>
+                                      <div className="h-4 bg-gray-100 rounded-full overflow-hidden shadow-inner">
+                                         <div className="h-full bg-blue-600 rounded-full transition-all duration-1000 ease-out relative" style={{width: `${porc}%`}}>
+                                             <div className="absolute top-0 left-0 w-full h-full bg-white opacity-20 animate-pulse"></div>
+                                         </div>
+                                      </div>
+                                      <div className="text-xs text-gray-400 text-right mt-1 font-mono">Coef: {val.toFixed(2)}</div>
+                                   </div>
+                                 )
+                              })
+                          )}
+                       </div>
+                   )
+                ) : <p className="text-sm text-gray-400 text-center py-4">Esperando primeros votos...</p>}
+             </div>
+           )}
+
         </div>
 
         <div className="space-y-6">      
@@ -506,7 +669,6 @@ export default function SalaVirtual() {
               
               <div className="p-5 space-y-6">
                 
-                {/* --- NUEVO PANEL DE CONTROL DE TIEMPO Y ASISTENCIA --- */}
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
                     <h4 className="text-xs font-bold text-blue-800 uppercase tracking-wider mb-3">Control de Sesión</h4>
                     
@@ -552,7 +714,6 @@ export default function SalaVirtual() {
                   </div> 
                 </div>
 
-                {/* --- NUEVO: LINK DE GOOGLE FORMS --- */}
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1">
                       <span className="text-lg">📝</span> Link Google Forms
@@ -563,7 +724,6 @@ export default function SalaVirtual() {
                   </div> 
                   <p className="text-[10px] text-gray-400 mt-1">Déjalo vacío y presiona Set para ocultarlo a los usuarios.</p>
                 </div>
-                {/* ------------------------------------- */}
 
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Subir Documento</label>
@@ -592,15 +752,22 @@ export default function SalaVirtual() {
                         <option value="unica">Tipo: Selección Única</option>
                         <option value="escala">Tipo: Escala Numérica</option>
                         <option value="abierta">Tipo: Texto Libre</option>
+                        <option value="planchas">Tipo: Cociente Electoral (Planchas)</option>
                       </select>
-                      {pollType === 'unica' && (
+                      
+                      {(pollType === 'unica' || pollType === 'planchas') && (
                         <div>
-                            <input className="w-full border border-yellow-300 bg-yellow-50 text-gray-900 rounded px-3 py-2 text-sm" placeholder="Opciones sep. por coma" value={pollOpciones} onChange={e => setPollOpciones(e.target.value)} />
+                            <input className="w-full border border-yellow-300 bg-yellow-50 text-gray-900 rounded px-3 py-2 text-sm" placeholder="Opciones sep. por coma (Ej: Plancha A, Plancha B)" value={pollOpciones} onChange={e => setPollOpciones(e.target.value)} />
                         </div>
                       )}
                       {pollType === 'escala' && (
                          <input type="number" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="Máximo (Ej: 5)" value={pollOpciones} onChange={e => setPollOpciones(e.target.value)} />
                       )}
+                      
+                      {pollType === 'planchas' && (
+                         <input type="number" className="w-full border border-green-300 bg-green-50 text-gray-900 rounded px-3 py-2 text-sm" placeholder="Número de Cargos a Proveer (Ej: 9)" value={pollCargos} onChange={e => setPollCargos(e.target.value)} />
+                      )}
+
                       <button onClick={createPoll} className="w-full bg-[#4f532a] text-white py-2.5 rounded font-bold text-sm shadow hover:bg-[#6b6f3b] transition flex justify-center items-center gap-2 mt-2">
                         <span>LANZAR VOTACIÓN</span>
                       </button>
