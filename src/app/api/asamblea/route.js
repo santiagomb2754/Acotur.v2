@@ -56,7 +56,7 @@ export async function GET(request) {
     let myPower = 0;
     let amIRepresented = false;
     let myStatus = { es_habilitado: 1, modo_asistencia: 'Virtual' }; 
-    let representadosNombres = []; // NUEVO: Para saber de quién tiene poder
+    let representadosNombres = []; 
 
     if (userId) {
         const [me] = await pool.query(`
@@ -76,7 +76,6 @@ export async function GET(request) {
             } else {
                 const myBase = parseFloat(me[0].coeficiente || 0);
                 
-                // NUEVO: Traemos nombres de los que le cedieron poder
                 const [others] = await pool.query(`
                     SELECT nombre, nombre_empresa, coeficiente 
                     FROM usuarios 
@@ -208,7 +207,7 @@ export async function GET(request) {
       projectedPoll,
       projectedResults,
       userPower: myPower,
-      representadosNombres, // NUEVO: Se envía al frontend
+      representadosNombres, 
       amIRepresented,
       userInfo: myStatus,
       asambleaActiva
@@ -386,13 +385,28 @@ export async function POST(request) {
         if (miData[0].es_habilitado === 0) return NextResponse.json({ error: 'Usuario inhabilitado para votar.' });
         if (miData[0].id_representante) return NextResponse.json({ error: 'No tienes permiso para votar, has cedido tu poder.' });
 
+        // --- CONGELAMIENTO DE PODERES EN EL MOMENTO DEL VOTO ---
+        // Buscamos quiénes le han cedido poder a este usuario HOY.
+        const [representados] = await pool.query(`SELECT nombre, nombre_empresa, coeficiente FROM usuarios WHERE id_representante = ?`, [userId]);
+        
         let miCoeficiente = parseFloat(miData[0].coeficiente || 0);
-        const [representados] = await pool.query(`SELECT SUM(coeficiente) as total FROM usuarios WHERE id_representante = ?`, [userId]);
-        const poderAdicional = parseFloat(representados[0].total || 0);
+        let poderAdicional = 0;
+        let nombresRepresentados = [];
+
+        representados.forEach(r => {
+            poderAdicional += parseFloat(r.coeficiente || 0);
+            nombresRepresentados.push(r.nombre_empresa || r.nombre);
+        });
+
         const pesoTotalVoto = miCoeficiente + poderAdicional;
+        const stringPoderes = nombresRepresentados.length > 0 ? nombresRepresentados.join(', ') : null;
+
+        // Intentamos agregar la columna 'poderes_ejercidos' a la tabla votos por si no existe para evitar Error 500
+        try { await pool.query('ALTER TABLE votos ADD COLUMN poderes_ejercidos TEXT NULL'); } catch(e) {}
   
-        await pool.query('INSERT INTO votos (votacion_id, usuario_id, respuesta, coeficiente) VALUES (?, ?, ?, ?)',
-          [pollId, userId, respuesta, pesoTotalVoto]);
+        await pool.query('INSERT INTO votos (votacion_id, usuario_id, respuesta, coeficiente, poderes_ejercidos) VALUES (?, ?, ?, ?, ?)',
+          [pollId, userId, respuesta, pesoTotalVoto, stringPoderes]);
+          
         return NextResponse.json({ success: true });
       }
   

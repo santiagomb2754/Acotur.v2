@@ -6,6 +6,9 @@ export const revalidate = 0;
 
 export async function GET() {
   try {
+    // PREVENCIÓN DE ERROR 500: Primero creamos la columna por si la BD no la tiene
+    try { await pool.query('ALTER TABLE votos ADD COLUMN poderes_ejercidos TEXT NULL'); } catch(e) {}
+
     const [votaciones] = await pool.query('SELECT * FROM votaciones WHERE activa = 0 ORDER BY id DESC');
     
     const historial = [];
@@ -16,11 +19,12 @@ export async function GET() {
         [v.id]
       );
 
-      // NUEVO: Traemos a quién representa el usuario que votó para mostrarlo en la auditoría
+      // --- MAGIA AQUÍ (COALESCE) ---
+      // Si 'poderes_ejercidos' existe (foto congelada), la usa. 
+      // Si es nula (votación vieja), hace la consulta antigua para no desaparecer los datos históricos.
       const [votosIndividuales] = await pool.query(
         `SELECT v.respuesta, v.coeficiente, u.nombre, u.nombre_empresa,
-                (SELECT GROUP_CONCAT(COALESCE(NULLIF(r.nombre_empresa, ''), r.nombre) SEPARATOR ', ') 
-                 FROM usuarios r WHERE r.id_representante = u.id) as representados
+                COALESCE(v.poderes_ejercidos, (SELECT GROUP_CONCAT(COALESCE(NULLIF(r.nombre_empresa, ''), r.nombre) SEPARATOR ', ') FROM usuarios r WHERE r.id_representante = u.id)) as representados
          FROM votos v 
          LEFT JOIN usuarios u ON v.usuario_id = u.id 
          WHERE v.votacion_id = ?
