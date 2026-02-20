@@ -23,18 +23,14 @@ export default function RootLayout({ children }) {
   
   const formRef = useRef(null);
 
-  // --- Script de Tawk.to guardado en una variable (Forzado a Español) ---
+  // --- Script de Tawk.to guardado en una variable ---
+  // NOTA: El idioma se debe cambiar desde el panel de Tawk.to (Administración > Widget de Chat > Idioma)
   const TawkToChat = (
-    <Script id="tawk-to-script" strategy="afterInteractive">
+    <Script id="tawk-to-acotur" strategy="afterInteractive">
       {`
         var Tawk_API=Tawk_API||{};
-        
-        // 1. Forzar idioma a Español
-        Tawk_API.lang = 'es'; 
-        
-        // 2. Mantener la sesión entre ristra.co y acotur.ristra.co
         Tawk_API.cookieDomain = '.ristra.co'; 
-
+        
         var Tawk_LoadStart=new Date();
         (function(){
           var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
@@ -439,7 +435,7 @@ export default function RootLayout({ children }) {
                   </p>
                   <p className="text-xs text-green-400 flex items-center gap-1">
                     <span className="w-2 h-2 bg-green-500 rounded-full inline-block"></span> 
-                    Online <span className="text-gray-400 ml-1 font-mono">({timeActive})</span>
+                    En línea <span className="text-gray-400 ml-1 font-mono">({timeActive})</span>
                   </p>
                 </div>
               </div>
