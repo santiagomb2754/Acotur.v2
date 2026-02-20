@@ -3,7 +3,7 @@ import "./globals.css";
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link'; 
-import Script from 'next/script'; // NUEVO: Importación requerida para Tawk.to
+import Script from 'next/script'; 
 
 export default function RootLayout({ children }) {
   const pathname = usePathname();
@@ -23,12 +23,11 @@ export default function RootLayout({ children }) {
   
   const formRef = useRef(null);
 
-  // --- NUEVO: Script de Tawk.to guardado en una variable para no repetir código ---
+  // --- Script de Tawk.to guardado en una variable ---
   const TawkToChat = (
     <Script id="tawk-to-acotur" strategy="afterInteractive">
       {`
         var Tawk_API=Tawk_API||{};
-        // Esta línea sincroniza la sesión entre ristra.co y acotur.ristra.co
         Tawk_API.cookieDomain = '.ristra.co'; 
         
         var Tawk_LoadStart=new Date();
@@ -187,18 +186,19 @@ export default function RootLayout({ children }) {
 
   if (!mounted) return <html lang="es" suppressHydrationWarning><body suppressHydrationWarning></body></html>;
 
+  const isAdmin = usuario?.rol === 'Admin' || usuario?.rol === 'admin';
+
   if (pathname === '/login') {
     return (
       <html lang="es" suppressHydrationWarning>
         <body suppressHydrationWarning className="bg-gray-900 font-sans h-screen flex justify-center items-center">
             {children}
-            {TawkToChat} {/* Chat en pantalla de Login */}
+            {!isAdmin && TawkToChat} {/* Solo si no es admin (o si no se ha logueado aún) */}
         </body>
       </html>
     );
   }
 
-  const isAdmin = usuario?.rol === 'Admin' || usuario?.rol === 'admin';
   const showAttendanceForm = !isAdmin && usuario && (!usuario.registro_completado || usuario.registro_completado === 0);
 
   if (showAttendanceForm) {
@@ -273,7 +273,7 @@ export default function RootLayout({ children }) {
                              </div>
                           </div>
 
-                          {/* SECCION 3 - AJUSTADO RESPONSIVE */}
+                          {/* SECCION 3 */}
                           <div>
                               <label className="block text-sm font-bold text-slate-700 uppercase mb-3 text-center tracking-wider">¿Cómo asistirás a la asamblea? <span className="text-red-500">*</span></label>
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
@@ -344,7 +344,7 @@ export default function RootLayout({ children }) {
                       </form>
                   </div>
               </div>
-              {TawkToChat} {/* Chat en pantalla de Registro */}
+              {!isAdmin && TawkToChat} {/* Chat en pantalla de Registro solo si no es admin */}
           </body>
         </html>
       );
@@ -356,7 +356,7 @@ export default function RootLayout({ children }) {
     <html lang="es" suppressHydrationWarning>
       <body suppressHydrationWarning className="bg-gray-50 font-sans h-screen overflow-hidden flex flex-col md:flex-row">
         
-        {/* --- HEADER MÓVIL (FIXED PARA QUE NO SE MUEVA) --- */}
+        {/* --- HEADER MÓVIL --- */}
         <div className="md:hidden h-16 bg-[#181b21] flex items-center justify-between px-4 text-white z-50 fixed w-full top-0 left-0 shadow-md">
             <div className="flex items-center gap-3">
                 <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2">
@@ -371,7 +371,7 @@ export default function RootLayout({ children }) {
             </div>
         </div>
 
-        {/* --- SIDEBAR (AJUSTADO PARA NO SER TAPADO POR HEADER) --- */}
+        {/* --- SIDEBAR --- */}
         <aside 
             className={`
                 bg-[#1e2129] text-gray-300 flex flex-col shadow-xl transition-all duration-300 ease-in-out z-40
@@ -441,18 +441,18 @@ export default function RootLayout({ children }) {
           </div>
         </aside>
 
-        {/* --- OVERLAY MOBILE (DEBAJO DEL HEADER) --- */}
+        {/* --- OVERLAY MOBILE --- */}
         {isMobile && isSidebarOpen && (
             <div 
                 className="fixed inset-0 bg-black bg-opacity-50 z-30"
-                style={{ top: '64px' }} // Respetar altura del header
+                style={{ top: '64px' }} 
                 onClick={() => setIsSidebarOpen(false)}
             ></div>
         )}
 
         <div className="flex-1 flex flex-col min-w-0 h-full relative">
           
-          {/* Header Desktop (Botón Hamburguesa si el sidebar está cerrado) */}
+          {/* Header Desktop */}
           <header className="hidden md:flex h-16 bg-white shadow-sm items-center justify-between px-4 md:px-8 border-b border-gray-200">
             <div className="flex items-center gap-4">
                 {!isSidebarOpen && (
@@ -477,13 +477,13 @@ export default function RootLayout({ children }) {
             </button>
           </header>
           
-          {/* Main Content con Padding Top en Móvil para no quedar bajo el Header Fijo */}
           <main className="flex-1 overflow-auto bg-gray-100 p-4 md:p-6 pt-20 md:pt-6">
             {children}
           </main>
         </div>
         
-        {TawkToChat} {/* Chat en la pantalla principal */}
+        {/* --- Chat Tawk.to Oculto para Admins --- */}
+        {!isAdmin && TawkToChat} 
       </body>
     </html>
   );
