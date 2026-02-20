@@ -23,13 +23,18 @@ export default function RootLayout({ children }) {
   
   const formRef = useRef(null);
 
-  // --- Script de Tawk.to guardado en una variable ---
+  // --- Script de Tawk.to guardado en una variable (Forzado a Español) ---
   const TawkToChat = (
-    <Script id="tawk-to-acotur" strategy="afterInteractive">
+    <Script id="tawk-to-script" strategy="afterInteractive">
       {`
         var Tawk_API=Tawk_API||{};
-        Tawk_API.cookieDomain = '.ristra.co'; 
         
+        // 1. Forzar idioma a Español
+        Tawk_API.lang = 'es'; 
+        
+        // 2. Mantener la sesión entre ristra.co y acotur.ristra.co
+        Tawk_API.cookieDomain = '.ristra.co'; 
+
         var Tawk_LoadStart=new Date();
         (function(){
           var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
@@ -193,7 +198,7 @@ export default function RootLayout({ children }) {
       <html lang="es" suppressHydrationWarning>
         <body suppressHydrationWarning className="bg-gray-900 font-sans h-screen flex justify-center items-center">
             {children}
-            {!isAdmin && TawkToChat} {/* Solo si no es admin (o si no se ha logueado aún) */}
+            {!isAdmin && TawkToChat} {/* Solo si no es admin */}
         </body>
       </html>
     );
