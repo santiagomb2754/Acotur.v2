@@ -3,6 +3,7 @@ import "./globals.css";
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link'; 
+import Script from 'next/script'; // NUEVO: Importación requerida para Tawk.to
 
 export default function RootLayout({ children }) {
   const pathname = usePathname();
@@ -21,6 +22,27 @@ export default function RootLayout({ children }) {
   const [selectedMode, setSelectedMode] = useState(null);
   
   const formRef = useRef(null);
+
+  // --- NUEVO: Script de Tawk.to guardado en una variable para no repetir código ---
+  const TawkToChat = (
+    <Script id="tawk-to-acotur" strategy="afterInteractive">
+      {`
+        var Tawk_API=Tawk_API||{};
+        // Esta línea sincroniza la sesión entre ristra.co y acotur.ristra.co
+        Tawk_API.cookieDomain = '.ristra.co'; 
+        
+        var Tawk_LoadStart=new Date();
+        (function(){
+          var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
+          s1.async=true;
+          s1.src='https://embed.tawk.to/696551b78167de198716f509/1jepsedph';
+          s1.charset='UTF-8';
+          s1.setAttribute('crossorigin','*');
+          s0.parentNode.insertBefore(s1,s0);
+        })();
+      `}
+    </Script>
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -167,7 +189,12 @@ export default function RootLayout({ children }) {
 
   if (pathname === '/login') {
     return (
-      <html lang="es" suppressHydrationWarning><body suppressHydrationWarning className="bg-gray-900 font-sans h-screen flex justify-center items-center">{children}</body></html>
+      <html lang="es" suppressHydrationWarning>
+        <body suppressHydrationWarning className="bg-gray-900 font-sans h-screen flex justify-center items-center">
+            {children}
+            {TawkToChat} {/* Chat en pantalla de Login */}
+        </body>
+      </html>
     );
   }
 
@@ -317,6 +344,7 @@ export default function RootLayout({ children }) {
                       </form>
                   </div>
               </div>
+              {TawkToChat} {/* Chat en pantalla de Registro */}
           </body>
         </html>
       );
@@ -454,6 +482,8 @@ export default function RootLayout({ children }) {
             {children}
           </main>
         </div>
+        
+        {TawkToChat} {/* Chat en la pantalla principal */}
       </body>
     </html>
   );
