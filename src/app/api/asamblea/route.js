@@ -27,7 +27,7 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
 
-    let config = { quorum_base: 100, video_url: '', google_form_url: '' };
+    let config = { quorum_base: 100, video_url: '', google_form_url: '', enlace_auxiliar: '' };
     try {
         const [configRows] = await pool.query('SELECT * FROM configuracion WHERE id = 1');
         if (configRows.length > 0) config = configRows[0];
@@ -201,6 +201,7 @@ export async function GET(request) {
       base: base,
       video: config.video_url,
       googleForm: config.google_form_url || '', 
+      enlaceAuxiliar: config.enlace_auxiliar || '', // NUEVO
       documents: docs,
       activePoll,
       results,
@@ -327,6 +328,7 @@ export async function POST(request) {
       if (action === 'update_config') {
         if (body.base) await pool.query('UPDATE configuracion SET quorum_base = ? WHERE id = 1', [body.base]);
         if (body.video !== undefined) await pool.query('UPDATE configuracion SET video_url = ? WHERE id = 1', [body.video]);
+        
         if (body.google_form !== undefined) {
             try {
                 await pool.query('UPDATE configuracion SET google_form_url = ? WHERE id = 1', [body.google_form]);
@@ -337,6 +339,19 @@ export async function POST(request) {
                 } else { throw e; }
             }
         }
+        
+        // NUEVO: Guardar enlace_auxiliar
+        if (body.enlace_auxiliar !== undefined) {
+            try {
+                await pool.query('UPDATE configuracion SET enlace_auxiliar = ? WHERE id = 1', [body.enlace_auxiliar]);
+            } catch (e) {
+                if (e.code === 'ER_BAD_FIELD_ERROR') {
+                    await pool.query('ALTER TABLE configuracion ADD COLUMN enlace_auxiliar TEXT');
+                    await pool.query('UPDATE configuracion SET enlace_auxiliar = ? WHERE id = 1', [body.enlace_auxiliar]);
+                } else { throw e; }
+            }
+        }
+
         return NextResponse.json({ success: true });
       }
 
@@ -385,8 +400,6 @@ export async function POST(request) {
         if (miData[0].es_habilitado === 0) return NextResponse.json({ error: 'Usuario inhabilitado para votar.' });
         if (miData[0].id_representante) return NextResponse.json({ error: 'No tienes permiso para votar, has cedido tu poder.' });
 
-        // --- CONGELAMIENTO DE PODERES EN EL MOMENTO DEL VOTO ---
-        // Buscamos quiénes le han cedido poder a este usuario HOY.
         const [representados] = await pool.query(`SELECT nombre, nombre_empresa, coeficiente FROM usuarios WHERE id_representante = ?`, [userId]);
         
         let miCoeficiente = parseFloat(miData[0].coeficiente || 0);
@@ -401,7 +414,6 @@ export async function POST(request) {
         const pesoTotalVoto = miCoeficiente + poderAdicional;
         const stringPoderes = nombresRepresentados.length > 0 ? nombresRepresentados.join(', ') : null;
 
-        // Intentamos agregar la columna 'poderes_ejercidos' a la tabla votos por si no existe para evitar Error 500
         try { await pool.query('ALTER TABLE votos ADD COLUMN poderes_ejercidos TEXT NULL'); } catch(e) {}
   
         await pool.query('INSERT INTO votos (votacion_id, usuario_id, respuesta, coeficiente, poderes_ejercidos) VALUES (?, ?, ?, ?, ?)',

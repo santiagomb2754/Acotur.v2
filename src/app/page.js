@@ -7,29 +7,28 @@ const BotonReporteFinal = dynamic(() => import('@/components/BotonReporteFinal')
 export default function SalaVirtual() {
   const [user, setUser] = useState(null);
   
-  // Data del Servidor
   const [data, setData] = useState({
     quorum: 0,
     base: 100,
     video: '',
     googleForm: '', 
+    enlaceAuxiliar: '', // NUEVO: Estado para el enlace de Meet
     documents: [],
     activePoll: null, 
     results: { total: 0, opciones: {} },
     projectedPoll: null, 
     projectedResults: { total: 0, opciones: {} }, 
     userPower: 0,
-    representadosNombres: [], // Nuevo estado para UI
+    representadosNombres: [], 
     userInfo: { es_habilitado: 1, modo_asistencia: 'Virtual' },
     asambleaActiva: null 
   });
 
-  // Estados Locales Admin
   const [baseInput, setBaseInput] = useState('');
   const [videoInput, setVideoInput] = useState('');
   const [googleFormInput, setGoogleFormInput] = useState(''); 
+  const [enlaceAuxiliarInput, setEnlaceAuxiliarInput] = useState(''); // NUEVO: Input para admin
 
-  // Estados para creación de preguntas
   const [pollPregunta, setPollPregunta] = useState('');
   const [pollOpciones, setPollOpciones] = useState('');
   const [pollType, setPollType] = useState('sino'); 
@@ -39,8 +38,7 @@ export default function SalaVirtual() {
   const [finalReportData, setFinalReportData] = useState(null);
   const [textoVoto, setTextoVoto] = useState(''); 
 
-  // Categorías predefinidas para texto libre
-  const categoriasTexto = ['✅ Aprobación', '👏 Felicitación', '📝 Comentario', '⚠️ Queja/Reclamo', '🙋 Otro'];
+  const categoriasTexto = ['✅ Aprobación', '👏 Felicitación', '📝 Comentario', '⚠️ Queja/Reclamo', '🙋 Idea'];
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('');
 
   useEffect(() => {
@@ -73,7 +71,6 @@ export default function SalaVirtual() {
     return () => clearInterval(interval);
   }, []); 
 
-  // --- FUNCIONES ---
   const updateBase = async () => {
     if(!baseInput) return;
     await fetch('/api/asamblea', {
@@ -100,6 +97,16 @@ export default function SalaVirtual() {
     });
     alert('Formulario de Google actualizado.');
     setGoogleFormInput('');
+  };
+
+  // NUEVA FUNCIÓN PARA ACTUALIZAR ENLACE AUXILIAR
+  const updateEnlaceAuxiliar = async () => {
+    await fetch('/api/asamblea', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'update_config', enlace_auxiliar: enlaceAuxiliarInput })
+    });
+    alert('Enlace auxiliar (Meet/Zoom) actualizado.');
+    setEnlaceAuxiliarInput('');
   };
 
   const startAssembly = async () => {
@@ -418,7 +425,6 @@ export default function SalaVirtual() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-20 p-4">
-      {/* HEADER */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-2">
          <h1 className="text-xl md:text-2xl font-bold text-gray-800">Sala de Asamblea</h1>
          {!isAdmin && user && (
@@ -484,7 +490,6 @@ export default function SalaVirtual() {
             </div>
           </div>
           
-           {/* BANNER DE GOOGLE FORMS */}
            {data.googleForm && data.googleForm.trim() !== '' && (
               <div className="bg-gradient-to-r from-[#4f532a] to-[#777d40] rounded-xl p-6 shadow-lg text-white mb-6 flex flex-col md:flex-row items-center justify-between gap-4 animate-fade-in-up">
                  <div className="text-center md:text-left">
@@ -505,9 +510,29 @@ export default function SalaVirtual() {
               </div>
            )}
 
+           {/* NUEVO BANNER PARA ENLACE AUXILIAR (MEET/ZOOM) */}
+           {data.enlaceAuxiliar && data.enlaceAuxiliar.trim() !== '' && (
+              <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-xl p-6 shadow-lg text-white mb-6 flex flex-col md:flex-row items-center justify-between gap-4 animate-fade-in-up">
+                 <div className="text-center md:text-left">
+                    <h3 className="text-xl font-bold flex items-center justify-center md:justify-start gap-2">
+                       <span className="text-2xl">📹</span> Sala de Reunión Auxiliar
+                    </h3>
+                    <p className="text-blue-100 text-sm mt-1">Enlace alternativo de conexión (Google Meet).</p>
+                 </div>
+                 <a 
+                    href={data.enlaceAuxiliar} 
+                    target="_blank" 
+                    rel="noopener noreferrer" 
+                    className="bg-white text-blue-700 px-8 py-3 rounded-full font-bold shadow-md hover:scale-105 transition-transform whitespace-nowrap flex items-center gap-2"
+                 >
+                    Unirse a la llamada
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                 </a>
+              </div>
+           )}
+
            {isAdmin && VotingSection}
 
-           {/* --- SECCIÓN DE PROYECCIÓN DE RESULTADOS --- */}
            {data.projectedPoll && !(data.projectedPoll.type === 'abierta' && !isAdmin) && (
                <div className="bg-gradient-to-r from-emerald-50 to-teal-50 p-6 rounded-xl shadow-md border border-emerald-200 mb-6 relative overflow-hidden animate-fade-in-up">
                    <div className="absolute -right-4 -top-4 opacity-10 text-8xl">🏆</div>
@@ -552,12 +577,13 @@ export default function SalaVirtual() {
                        </div>
                    ) : (
                        <div className="space-y-5 relative z-10">
-                          {/* PRIVACIDAD EN PROYECCIÓN: Si es escala y NO es admin, no muestra las barras */}
                           {data.projectedPoll.type === 'escala' && !isAdmin ? (
                               <div className="bg-white p-6 rounded-lg border border-dashed border-emerald-200 text-center">
                                   <span className="text-3xl block mb-2">✅</span>
                                   <p className="text-emerald-700 font-bold">Encuesta de satisfacción finalizada</p>
                               </div>
+                          ) : data.projectedPoll.type === 'abierta' && !isAdmin ? (
+                              <></>
                           ) : (
                               Object.keys(data.projectedResults.opciones).map(op => {
                                  const val = data.projectedResults.opciones[op];
@@ -581,7 +607,6 @@ export default function SalaVirtual() {
                </div>
            )}
 
-           {/* --- RESULTADOS EN VIVO (Oculto para usuarios normales en preguntas privadas) --- */}
            {!(data.activePoll?.type === 'abierta' && !isAdmin) && (
              <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
                 <h3 className="font-bold text-gray-700 mb-4 flex items-center justify-between border-b pb-3">
@@ -625,7 +650,6 @@ export default function SalaVirtual() {
                        </div>
                    ) : (
                        <div className="space-y-5">
-                          {/* PRIVACIDAD EN VIVO: Ocultar barras a los usuarios en encuestas numéricas */}
                           {data.activePoll?.type === 'escala' && !isAdmin ? (
                               <div className="bg-gray-50 p-6 rounded-lg border border-dashed border-gray-300 text-center">
                                   <span className="text-3xl block mb-2">📝</span>
@@ -707,7 +731,7 @@ export default function SalaVirtual() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Link Transmisión</label>
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Link Transmisión Principal</label>
                   <div className="flex gap-2">
                     <input type="text" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="URL Meet/Youtube" value={videoInput} onChange={e => setVideoInput(e.target.value)} />
                     <button onClick={updateVideo} className="bg-gray-800 text-white px-4 rounded font-bold text-sm hover:bg-black transition">Set</button>
@@ -722,7 +746,19 @@ export default function SalaVirtual() {
                     <input type="text" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="URL Google Forms" value={googleFormInput} onChange={e => setGoogleFormInput(e.target.value)} />
                     <button onClick={updateGoogleForm} className="bg-gray-800 text-white px-4 rounded font-bold text-sm hover:bg-black transition">Set</button>
                   </div> 
-                  <p className="text-[10px] text-gray-400 mt-1">Déjalo vacío y presiona Set para ocultarlo a los usuarios.</p>
+                  <p className="text-[10px] text-gray-400 mt-1">Déjalo vacío para ocultarlo a los usuarios.</p>
+                </div>
+
+                {/* NUEVO CAMPO PARA ENLACE AUXILIAR EN EL PANEL ADMIN */}
+                <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1">
+                      <span className="text-lg">📹</span> Enlace Auxiliar (Meet)
+                  </label>
+                  <div className="flex gap-2 mt-1">
+                    <input type="text" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="URL Meet auxiliar" value={enlaceAuxiliarInput} onChange={e => setEnlaceAuxiliarInput(e.target.value)} />
+                    <button onClick={updateEnlaceAuxiliar} className="bg-gray-800 text-white px-4 rounded font-bold text-sm hover:bg-black transition">Set</button>
+                  </div> 
+                  <p className="text-[10px] text-gray-400 mt-1">Déjalo vacío para ocultar el botón azul.</p>
                 </div>
 
                 <div>

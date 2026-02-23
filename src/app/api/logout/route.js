@@ -4,19 +4,25 @@ import { pool } from '@/lib/db';
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { userId } = body;
+    const { userId, action } = body;
 
-    if (!userId) {
-      return NextResponse.json({ error: 'Falta ID' }, { status: 400 });
+    // CIERRE DE SESIÓN MASIVO (Expulsa a todos excepto a los administradores)
+    if (action === 'logout_all') {
+        await pool.query("UPDATE usuarios SET estado = 'Offline' WHERE rol != 'Admin' AND rol != 'admin'");
+        return NextResponse.json({ success: true, message: 'Todos los usuarios fueron desconectados' });
     }
 
-    // Actualizamos el estado a Offline
+    // CIERRE DE SESIÓN INDIVIDUAL
+    if (!userId) {
+      return NextResponse.json({ error: 'Falta ID de usuario' }, { status: 400 });
+    }
+
     await pool.query("UPDATE usuarios SET estado = 'Offline' WHERE id = ?", [userId]);
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, message: 'Usuario desconectado' });
 
   } catch (error) {
-    console.error(error);
-    return NextResponse.json({ error: 'Error al cerrar sesión' }, { status: 500 });
+    console.error("Error en Logout API:", error);
+    return NextResponse.json({ error: 'Error al procesar el cierre de sesión' }, { status: 500 });
   }
 }

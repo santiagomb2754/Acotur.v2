@@ -23,14 +23,17 @@ export default function RootLayout({ children }) {
   
   const formRef = useRef(null);
 
-  // --- Script de Tawk.to guardado en una variable ---
-  // NOTA: El idioma se debe cambiar desde el panel de Tawk.to (Administración > Widget de Chat > Idioma)
   const TawkToChat = (
-    <Script id="tawk-to-acotur" strategy="afterInteractive">
+    <Script id="tawk-to-script" strategy="afterInteractive">
       {`
         var Tawk_API=Tawk_API||{};
-        Tawk_API.cookieDomain = '.ristra.co'; 
         
+        // 1. Forzar idioma a Español
+        Tawk_API.lang = 'es'; 
+        
+        // 2. Mantener la sesión entre ristra.co y acotur.ristra.co
+        Tawk_API.cookieDomain = '.ristra.co'; 
+
         var Tawk_LoadStart=new Date();
         (function(){
           var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
@@ -53,7 +56,6 @@ export default function RootLayout({ children }) {
       router.push('/login');
     }
 
-    // Detectar si es móvil para cerrar el menú por defecto
     const handleResize = () => {
       if (window.innerWidth < 1024) {
         setIsMobile(true);
@@ -64,41 +66,54 @@ export default function RootLayout({ children }) {
       }
     };
 
-    // Ejecutar al inicio
     handleResize();
     
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, [pathname, router]);
 
-  // Sincronizador de datos
   useEffect(() => {
     if (!usuario || !usuario.id) return;
+    if (pathname === '/login') return; 
+
     const fetchFreshData = async () => {
       try {
         const res = await fetch('/api/usuarios'); 
         if (res.ok) {
             const users = await res.json();
             const me = users.find(u => u.id === usuario.id);
+            
             if (me) {
+               if (me.estado === 'Offline') {
+                   localStorage.removeItem('usuario_asamblea');
+                   setUsuario(null);
+                   alert("Tu sesión ha sido finalizada por el administrador.");
+                   window.location.href = '/login'; 
+                   return;
+               }
+
                const changed = 
                   me.ultimo_login !== usuario.ultimo_login || 
                   me.estado !== usuario.estado || 
                   me.registro_completado !== usuario.registro_completado;
+               
                if (changed) {
                   setUsuario(prev => ({ ...prev, ...me }));
                   localStorage.setItem('usuario_asamblea', JSON.stringify({ ...usuario, ...me }));
                }
+            } else {
+               localStorage.removeItem('usuario_asamblea');
+               window.location.href = '/login';
             }
         }
       } catch (error) { console.error("Error sync", error); }
     };
+    
     fetchFreshData();
     const syncer = setInterval(fetchFreshData, 5000); 
     return () => clearInterval(syncer);
-  }, [usuario]); 
+  }, [usuario, pathname]); 
 
-  // Cronómetro
   useEffect(() => {
     let interval;
     const MAX_SESSION_MS = 8 * 60 * 60 * 1000; 
@@ -194,7 +209,7 @@ export default function RootLayout({ children }) {
       <html lang="es" suppressHydrationWarning>
         <body suppressHydrationWarning className="bg-gray-900 font-sans h-screen flex justify-center items-center">
             {children}
-            {!isAdmin && TawkToChat} {/* Solo si no es admin */}
+            {!isAdmin && TawkToChat} 
         </body>
       </html>
     );
@@ -345,7 +360,7 @@ export default function RootLayout({ children }) {
                       </form>
                   </div>
               </div>
-              {!isAdmin && TawkToChat} {/* Chat en pantalla de Registro solo si no es admin */}
+              {!isAdmin && TawkToChat} 
           </body>
         </html>
       );
@@ -357,7 +372,7 @@ export default function RootLayout({ children }) {
     <html lang="es" suppressHydrationWarning>
       <body suppressHydrationWarning className="bg-gray-50 font-sans h-screen overflow-hidden flex flex-col md:flex-row">
         
-        {/* --- HEADER MÓVIL --- */}
+        {/* --- HEADER MÓVIL CON BOTÓN DE CERRAR SESIÓN --- */}
         <div className="md:hidden h-16 bg-[#181b21] flex items-center justify-between px-4 text-white z-50 fixed w-full top-0 left-0 shadow-md">
             <div className="flex items-center gap-3">
                 <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2">
@@ -367,8 +382,14 @@ export default function RootLayout({ children }) {
                 </button>
                 <h1 className="font-bold text-lg">Asamblea Acotur</h1>
             </div>
-            <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center font-bold text-sm">
-               {(usuario?.nombre || usuario?.nombre_empresa || '?').charAt(0)}
+            <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center font-bold text-sm">
+                   {(usuario?.nombre || usuario?.nombre_empresa || '?').charAt(0)}
+                </div>
+                {/* BOTON CERRAR SESION MOVIL */}
+                <button onClick={handleLogout} className="bg-red-600 p-1.5 rounded-full text-white hover:bg-red-700 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+                </button>
             </div>
         </div>
 
