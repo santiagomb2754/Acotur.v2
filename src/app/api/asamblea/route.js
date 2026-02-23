@@ -27,7 +27,7 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
 
-    let config = { quorum_base: 100, video_url: '', google_form_url: '', enlace_auxiliar: '' };
+    let config = { quorum_base: 100, video_url: '', google_form_url: '', enlace_auxiliar: '', youtube_controls: 1 };
     try {
         const [configRows] = await pool.query('SELECT * FROM configuracion WHERE id = 1');
         if (configRows.length > 0) config = configRows[0];
@@ -201,7 +201,8 @@ export async function GET(request) {
       base: base,
       video: config.video_url,
       googleForm: config.google_form_url || '', 
-      enlaceAuxiliar: config.enlace_auxiliar || '', // NUEVO
+      enlaceAuxiliar: config.enlace_auxiliar || '', 
+      youtubeControls: config.youtube_controls !== undefined ? config.youtube_controls : 1, // NUEVO
       documents: docs,
       activePoll,
       results,
@@ -340,7 +341,6 @@ export async function POST(request) {
             }
         }
         
-        // NUEVO: Guardar enlace_auxiliar
         if (body.enlace_auxiliar !== undefined) {
             try {
                 await pool.query('UPDATE configuracion SET enlace_auxiliar = ? WHERE id = 1', [body.enlace_auxiliar]);
@@ -348,6 +348,18 @@ export async function POST(request) {
                 if (e.code === 'ER_BAD_FIELD_ERROR') {
                     await pool.query('ALTER TABLE configuracion ADD COLUMN enlace_auxiliar TEXT');
                     await pool.query('UPDATE configuracion SET enlace_auxiliar = ? WHERE id = 1', [body.enlace_auxiliar]);
+                } else { throw e; }
+            }
+        }
+
+        // NUEVO: Guardar preferencia de controles de Youtube
+        if (body.youtube_controls !== undefined) {
+            try {
+                await pool.query('UPDATE configuracion SET youtube_controls = ? WHERE id = 1', [body.youtube_controls]);
+            } catch (e) {
+                if (e.code === 'ER_BAD_FIELD_ERROR') {
+                    await pool.query('ALTER TABLE configuracion ADD COLUMN youtube_controls TINYINT DEFAULT 1');
+                    await pool.query('UPDATE configuracion SET youtube_controls = ? WHERE id = 1', [body.youtube_controls]);
                 } else { throw e; }
             }
         }

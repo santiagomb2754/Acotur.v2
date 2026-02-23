@@ -12,7 +12,8 @@ export default function SalaVirtual() {
     base: 100,
     video: '',
     googleForm: '', 
-    enlaceAuxiliar: '', // NUEVO: Estado para el enlace de Meet
+    enlaceAuxiliar: '', 
+    youtubeControls: 1, // NUEVO: Estado por defecto de controles
     documents: [],
     activePoll: null, 
     results: { total: 0, opciones: {} },
@@ -27,7 +28,7 @@ export default function SalaVirtual() {
   const [baseInput, setBaseInput] = useState('');
   const [videoInput, setVideoInput] = useState('');
   const [googleFormInput, setGoogleFormInput] = useState(''); 
-  const [enlaceAuxiliarInput, setEnlaceAuxiliarInput] = useState(''); // NUEVO: Input para admin
+  const [enlaceAuxiliarInput, setEnlaceAuxiliarInput] = useState(''); 
 
   const [pollPregunta, setPollPregunta] = useState('');
   const [pollOpciones, setPollOpciones] = useState('');
@@ -99,7 +100,6 @@ export default function SalaVirtual() {
     setGoogleFormInput('');
   };
 
-  // NUEVA FUNCIÓN PARA ACTUALIZAR ENLACE AUXILIAR
   const updateEnlaceAuxiliar = async () => {
     await fetch('/api/asamblea', {
       method: 'POST',
@@ -271,10 +271,13 @@ export default function SalaVirtual() {
 
     if (url.includes('youtube.com') || url.includes('youtu.be')) {
         const videoId = getYouTubeId(url);
+        // NUEVO: Obtenemos la preferencia de controles del estado y se la pasamos a la URL
+        const showControls = data.youtubeControls === undefined || data.youtubeControls === 1 ? 1 : 0;
+        
         if (videoId) {
             return (
                 <iframe 
-                    src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&playsinline=1&modestbranding=1&rel=0&enablejsapi=1`} 
+                    src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&playsinline=1&modestbranding=1&rel=0&enablejsapi=1&controls=${showControls}`} 
                     className="w-full h-full absolute top-0 left-0" 
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen 
@@ -510,14 +513,13 @@ export default function SalaVirtual() {
               </div>
            )}
 
-           {/* NUEVO BANNER PARA ENLACE AUXILIAR (MEET/ZOOM) */}
            {data.enlaceAuxiliar && data.enlaceAuxiliar.trim() !== '' && (
               <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-xl p-6 shadow-lg text-white mb-6 flex flex-col md:flex-row items-center justify-between gap-4 animate-fade-in-up">
                  <div className="text-center md:text-left">
                     <h3 className="text-xl font-bold flex items-center justify-center md:justify-start gap-2">
                        <span className="text-2xl">📹</span> Sala de Reunión Auxiliar
                     </h3>
-                    <p className="text-blue-100 text-sm mt-1">Enlace alternativo de conexión (Google Meet).</p>
+                    <p className="text-blue-100 text-sm mt-1">Enlace alternativo de conexión (Google Meet / Zoom).</p>
                  </div>
                  <a 
                     href={data.enlaceAuxiliar} 
@@ -730,12 +732,33 @@ export default function SalaVirtual() {
                   </div>
                 </div>
 
+                {/* GESTIÓN DE ENLACES (YOUTUBE Y MEET/AUXILIAR) */}
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Link Transmisión Principal</label>
-                  <div className="flex gap-2">
-                    <input type="text" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="URL Meet/Youtube" value={videoInput} onChange={e => setVideoInput(e.target.value)} />
+                  <div className="flex gap-2 mt-1">
+                    <input type="text" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="URL Transmisión/Meet/YouTube/Zoom" value={videoInput} onChange={e => setVideoInput(e.target.value)} />
                     <button onClick={updateVideo} className="bg-gray-800 text-white px-4 rounded font-bold text-sm hover:bg-black transition">Set</button>
                   </div> 
+                  
+                  {/* NUEVO: CHECKBOX DE YOUTUBE */}
+                  <div className="mt-2 flex items-center gap-2">
+                    <label className="text-[11px] text-gray-600 font-bold flex items-center gap-2 cursor-pointer">
+                      <input 
+                        type="checkbox" 
+                        checked={data.youtubeControls !== 0} 
+                        onChange={async (e) => {
+                          const val = e.target.checked ? 1 : 0;
+                          await fetch('/api/asamblea', {
+                            method: 'POST',
+                            body: JSON.stringify({ action: 'update_config', youtube_controls: val })
+                          });
+                          setData(prev => ({...prev, youtubeControls: val}));
+                        }} 
+                        className="w-3.5 h-3.5 text-blue-600 rounded focus:ring-blue-500"
+                      />
+                      Mostrar controles de YouTube (Pausa, Volumen, etc.)
+                    </label>
+                  </div>
                 </div>
 
                 <div>
@@ -749,7 +772,6 @@ export default function SalaVirtual() {
                   <p className="text-[10px] text-gray-400 mt-1">Déjalo vacío para ocultarlo a los usuarios.</p>
                 </div>
 
-                {/* NUEVO CAMPO PARA ENLACE AUXILIAR EN EL PANEL ADMIN */}
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1">
                       <span className="text-lg">📹</span> Enlace Auxiliar (Meet)
